@@ -21,7 +21,7 @@ Phase 1에서 백업 시스템을 만들었지만, **사람이 로그를 열어 
                            ← db_health.prom    │   (1분마다 db_health_exporter.sh 가 서비스 쿼리를 실행해 결과 기록)
  [MySQL 컨테이너] ← mysqld_exporter (:9104) ───┤
                                               ▼
-                                   [Prometheus :9090]  15초마다 수집, 알림 규칙 15개 평가
+                                   [Prometheus :9090]  15초마다 수집, 알림 규칙 23개 평가
                                       │          │
                                       ▼          ▼
                       [Alertmanager :9093]   [Grafana :3000]
@@ -51,6 +51,8 @@ Phase 1에서 백업 시스템을 만들었지만, **사람이 로그를 열어 
 | | BackupMetricsStale / Missing | 백업 지표가 10분 넘게 갱신 안 됨 / 파일 없음 | warning |
 | | BackupSizeDropped | 백업 크기가 최근 7일 최대치의 절반 미만 | warning |
 
+| 보안 | FirewallDisabled 외 7개 | Phase 3 연동. [security_hardening/README.md](../security_hardening/README.md) 참고 | |
+
 **억제 규칙** (원인 알림이 울리면 결과 알림은 숨김)
 - 같은 대상·마운트에 critical이 있으면 warning 숨김 (디스크 90%면 80% 알림 생략)
 - node_exporter가 죽으면 "백업 지표 갱신 안 됨" 숨김
@@ -63,7 +65,7 @@ monitoring/
 ├── docker-compose.yml          # Prometheus, Alertmanager, Grafana, mysqld_exporter, alert-sink
 ├── prometheus/
 │   ├── prometheus.yml          # 수집 대상
-│   ├── rules/alerts.yml        # 알림 규칙 15개
+│   ├── rules/alerts.yml        # 알림 규칙 23개 (서버·MySQL·백업·보안)
 │   └── tests/alerts_test.yml   # 알림 규칙 단위 테스트 (promtool)
 ├── alertmanager/alertmanager.yml   # 묶기·억제·수신처
 ├── grafana/
@@ -158,7 +160,7 @@ JSON 파일과 provisioning으로 관리하면 Git으로 변경 이력이 남고
 환경: Ubuntu 26.04.1 LTS (WSL2, 32코어) · Prometheus 3.17.0 · Alertmanager 0.35.1 · Grafana 13.4.0 · node_exporter 1.10.2 · mysqld_exporter 0.21.0
 원본 출력: [`evidence/`](evidence/)
 
-### 알림 규칙 단위 테스트 — `promtool test rules` 통과 (14개 테스트 그룹)
+### 알림 규칙 단위 테스트 — `promtool test rules` 통과 (19개 테스트 그룹, 보안 5개 포함)
 
 백업 실패 즉시 알림, 26시간 경과(25시간에는 조용), 지표 갱신 중단(9분에는 조용), 지표 파일 없음, 백업 크기 급감, 상태 파일 없음,
 MySQL 중단(15초 pending → 45초 firing), 서비스 점검 실패, 연결 수 과다, 수집 대상 응답 없음, CPU 90%, 메모리 95%,

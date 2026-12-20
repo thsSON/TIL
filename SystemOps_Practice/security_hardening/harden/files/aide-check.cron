@@ -1,0 +1,2 @@
+# AIDE 파일 무결성 점검: 매일 03:40 (백업 작업 이후)
+40 3 * * * root /usr/local/sbin/aide_check.sh >/dev/null 2>&1

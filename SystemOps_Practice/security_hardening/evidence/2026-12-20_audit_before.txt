@@ -1,0 +1,71 @@
+보안 취약점 점검 결과 - DESKTOP-FB875G3 (2026-12-20 15:58:26)
+전체 49개: 취약 20, 수동 4, 예외 1, 양호 23, 해당없음 1
+양호율 (양호+예외 / 자동 판정 항목): 54.5%
+
+[취약 항목]
+  U-01   root 계정 원격 접속 제한
+         현재: PermitRootLogin prohibit-password
+         조치: sshd 설정에 PermitRootLogin no
+  U-02   패스워드 복잡성 설정
+         현재: minlen=기본값 요구 문자 종류 0종
+         조치: minlen=8 이상, 영문 대·소문자·숫자·특수문자 중 3종 이상(minclass=3)
+  U-03   계정 잠금 임계값 설정
+         현재: pam_faillock 미적용, deny=미설정
+         조치: pam_faillock 적용, 10회 이하 실패 시 잠금
+  U-45   root 계정 su 제한
+         현재: pam_wheel 미적용 (모든 사용자가 su 시도 가능)
+         조치: /etc/pam.d/su 에 auth required pam_wheel.so use_uid group=sudo
+  U-46   패스워드 최소 길이 설정
+         현재: minlen=미설정(기본 8 미만 허용 가능)
+         조치: pwquality minlen=8 이상
+  U-47   패스워드 최대 사용기간 설정
+         현재: PASS_MAX_DAYS=99999
+         조치: /etc/login.defs PASS_MAX_DAYS 90 이하, 기존 계정은 chage -M 90
+  U-48   패스워드 최소 사용기간 설정
+         현재: PASS_MIN_DAYS=0
+         조치: /etc/login.defs PASS_MIN_DAYS 1 이상
+  U-54   Session Timeout 설정
+         현재: TMOUT=미설정
+         조치: /etc/profile.d 에 TMOUT=600 (readonly)
+  U-08   /etc/shadow 파일 소유자 및 권한 설정
+         현재: /etc/shadow root:shadow 640 (기준: 소유자 root, 400 이하)
+         조치: chown root /etc/shadow; chmod 400 /etc/shadow
+  U-11   /etc/(r)syslog.conf 파일 소유자 및 권한 설정
+         현재: /etc/rsyslog.conf root:root 644 (기준: 소유자 root, 640 이하)
+         조치: chown root /etc/rsyslog.conf; chmod 640 /etc/rsyslog.conf
+  U-18   접속 IP 및 포트 제한
+         현재: 호스트 방화벽 비활성
+         조치: ufw default deny incoming, 필요한 포트만 허용
+  U-56   UMASK 설정 관리
+         현재: 실제 적용 umask=0002, login.defs UMASK=명시 안 됨
+         조치: /etc/login.defs UMASK 022 이상
+  U-22   cron 파일 소유자 및 권한설정
+         현재: /etc/crontab root:root 644 (기준: root, 640 이하)
+         조치: chmod 640 /etc/crontab
+  U-68   로그온 시 경고 메시지 제공
+         현재: SSH Banner=none, issue.net: Ubuntu 26.04.1 LTS 
+         조치: 경고 문구 작성(OS 정보 노출 금지), sshd Banner 설정
+  EX-01  SSH 비밀번호 인증 차단 (키 인증만)
+         현재: PasswordAuthentication yes
+         조치: PasswordAuthentication no, 공개키 인증 사용
+  EX-02  SSH 인증 시도 횟수 제한
+         현재: MaxAuthTries 6
+         조치: MaxAuthTries 3
+  EX-03  SSH X11 포워딩 차단
+         현재: X11Forwarding yes
+         조치: X11Forwarding no
+  U-42   최신 보안패치 및 벤더 권고사항 적용
+         현재: 미적용 보안 업데이트 146건 (전체 199건)
+         조치: apt-get update && apt-get upgrade (변경 관리 절차에 따라)
+  EX-06  관리자 명령(sudo) 사용 기록
+         현재: sudo 전용 로그 없음 (auth.log 에만 기록)
+         조치: sudoers 에 Defaults logfile=/var/log/sudo.log
+  EX-07  중요 파일 무결성 점검 (AIDE)
+         현재: AIDE 기준 DB 없음
+         조치: AIDE 설정 후 기준 DB 생성, 정기 점검
+
+[예외(위험 수용) 항목]
+  U-09   /etc/hosts 파일 소유자 및 권한 설정 - /etc/hosts root:root 644 (기준: 소유자 root, 600 이하) [예외 사유: /etc/hosts 를 600 으로 바꾸면 일반 사용자 프로세스가 이름 해석(localhost 등)을 못 해 서비스 장애 위험. 644 유지, 파일 변경은 AIDE 로 감시(보완 통제) / 승인: 시스템 담당자 / 기한: 2027-06-30]
+
+[이전 점검 대비 변화] (이전: 없음)
+  첫 점검

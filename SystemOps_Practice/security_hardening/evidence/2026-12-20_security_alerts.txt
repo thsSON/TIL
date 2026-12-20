@@ -1,0 +1,6 @@
+# 보안 알림 수신 기록 (alert-sink, UTC)
+2026-12-20T07:06:29+00:00 [FIRING  ] SecurityAuditVulnerable: 보안 점검 취약 항목 20건
+2026-12-20T07:07:14+00:00 [FIRING  ] FileIntegrityChanged: 중요 파일 변경 탐지 (AIDE): 18건
+2026-12-20T07:07:29+00:00 [FIRING  ] SSHBruteForceBlocked: SSH 무차별 대입 시도 차단 (1건, 최근 10분)
+2026-12-20T07:07:29+00:00 [RESOLVED] SecurityAuditVulnerable: 보안 점검 취약 항목 20건
+2026-12-20T07:09:14+00:00 [RESOLVED] FileIntegrityChanged: 중요 파일 변경 탐지 (AIDE): 1건

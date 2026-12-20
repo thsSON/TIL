@@ -1,0 +1,18 @@
+# fail2ban: SSH 무차별 대입 차단
+[DEFAULT]
+# 10분 안에 3번 실패하면 1시간 차단. 다시 걸리면 차단 시간이 늘어남 (최대 1주)
+bantime = 1h
+bantime.increment = true
+bantime.maxtime = 1w
+findtime = 10m
+maxretry = 3
+ignoreip = 127.0.0.1/8 ::1
+
+[sshd]
+enabled = true
+port = @SSH_PORT@
+# aggressive: 비밀번호 실패뿐 아니라 존재하지 않는 계정, 키 인증 실패, 접속 후 인증 없이 끊기도 집계
+mode = aggressive
+backend = systemd
+# OpenSSH 9.8+ 는 인증을 sshd-session 프로세스가 처리 (journalctl 의 + 는 OR)
+journalmatch = _SYSTEMD_UNIT=ssh.service + _COMM=sshd + _COMM=sshd-session

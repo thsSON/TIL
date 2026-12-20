@@ -151,3 +151,74 @@ groups:
         annotations:
           summary: "백업 크기가 최근 최대치의 절반 아래로 감소"
           description: "현재 {{ $value | humanize1024 }}B. 데이터가 대량 삭제되었거나 백업이 일부만 되었을 수 있습니다."
+
+  # ── 보안 (Phase 3 연동) ────────────────────────────────────────────────
+  # 지표: security_exporter.sh(1분), aide_check.sh(매일), kisa_audit.sh(매주) → node_exporter textfile
+  - name: security
+    rules:
+      - alert: FirewallDisabled
+        expr: host_firewall_active == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "호스트 방화벽(ufw)이 꺼져 있음"
+          description: "모든 포트가 외부에 노출된 상태입니다. 누가 왜 껐는지 sudo 기록(/var/log/sudo.log)을 확인하세요."
+
+      - alert: Fail2banDown
+        expr: fail2ban_up == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "fail2ban 중단: SSH 무차별 대입 차단이 동작하지 않음"
+          description: "systemctl status fail2ban 으로 원인을 확인하세요."
+
+      - alert: SSHBruteForceBlocked
+        expr: increase(fail2ban_banned_total[10m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "SSH 무차별 대입 시도 차단 ({{ $value | printf \"%.0f\" }}건, 최근 10분)"
+          description: "fail2ban 이 IP 를 차단했습니다. fail2ban-client status sshd 로 출발지를 확인하고 반복되면 출발지 대역 차단을 검토하세요."
+
+      - alert: SSHAuthFailuresHigh
+        expr: ssh_auth_failures_5m > 20
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "SSH 인증 실패 급증: 최근 5분 {{ $value | printf \"%.0f\" }}건"
+          description: "fail2ban 이 차단하지 못하는 분산 공격(여러 IP)일 수 있습니다. journalctl -u ssh 로 출발지를 확인하세요."
+
+      - alert: FileIntegrityChanged
+        expr: sum(aide_changed_entries) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "중요 파일 변경 탐지 (AIDE): {{ $value | printf \"%.0f\" }}건"
+          description: "승인된 변경(패치·설정 변경)인지 확인하세요. 승인된 변경이면 기준 DB 를 갱신하고, 아니면 침해 사고로 대응합니다. 로그: /var/log/aide/"
+
+      - alert: FileIntegrityCheckStale
+        expr: time() - aide_last_check_timestamp_seconds > 26 * 3600 or aide_check_success == 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "AIDE 무결성 점검이 26시간 넘게 성공하지 못함"
+          description: "/etc/cron.d/aide-check 와 /var/log/aide/ 를 확인하세요."
+
+      - alert: SecurityAuditVulnerable
+        expr: security_audit_items{result="vulnerable"} > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "보안 점검 취약 항목 {{ $value | printf \"%.0f\" }}건"
+          description: "최근 점검 리포트(/var/log/security_audit/latest/report.html)를 확인하고 조치하거나 예외 승인을 받으세요."
+
+      - alert: SecurityAuditStale
+        expr: time() - security_audit_last_run_timestamp_seconds > 8 * 86400
+        labels:
+          severity: warning
+        annotations:
+          summary: "보안 점검이 8일 넘게 실행되지 않음 (주 1회 예정)"
+          description: "/etc/cron.d/security-monitoring 을 확인하세요."

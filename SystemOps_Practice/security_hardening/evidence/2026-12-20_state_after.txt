@@ -1,0 +1,41 @@
+# 하드닝 후 상태
+$ sshd -T (주요 항목)
+port 2222
+maxauthtries 3
+permitrootlogin no
+passwordauthentication no
+kbdinteractiveauthentication no
+x11forwarding no
+banner /etc/issue.net
+allowgroups sshusers
+
+$ ufw status verbose
+Status: active
+Logging: on (low)
+Default: deny (incoming), allow (outgoing), deny (routed)
+New profiles: skip
+
+To                         Action      From
+--                         ------      ----
+2222/tcp                   LIMIT IN    Anywhere                   # SSH (30초에 6회 초과 연결 시도 차단)
+2222/tcp (v6)              LIMIT IN    Anywhere (v6)              # SSH (30초에 6회 초과 연결 시도 차단)
+
+
+$ fail2ban-client status sshd
+Status for the jail: sshd
+|- Filter
+|  |- Currently failed:	1
+|  |- Total failed:	17
+|  `- Journal matches:	_SYSTEMD_UNIT=ssh.service + _COMM=sshd + _COMM=sshd-session
+`- Actions
+   |- Currently banned:	0
+   |- Total banned:	2
+   `- Banned IP list:	
+
+$ grep pam_faillock /etc/pam.d/common-auth
+auth	requisite	pam_faillock.so preauth
+auth	[default=die]	pam_faillock.so authfail
+auth	sufficient	pam_faillock.so authsucc
+
+$ cat /var/log/aide/accepted_changes.log
+2026-12-20 16:06:01	root	Phase 3: 보안 지표 cron 등록 (/etc/cron.d/security-monitoring)

@@ -1,0 +1,22 @@
+## auditd 감사 규칙 (실제 서버용)
+## WSL 에서는 커널 감사 기능을 배포판에서 켤 수 없어(PID namespace 제약) 검증하지 못했음.
+## 적용: augenrules --load / 조회: ausearch -k identity -i
+
+# 계정·인증 정보 변경
+-w /etc/passwd -p wa -k identity
+-w /etc/shadow -p wa -k identity
+-w /etc/group -p wa -k identity
+-w /etc/gshadow -p wa -k identity
+# 권한 상승 설정
+-w /etc/sudoers -p wa -k privilege
+-w /etc/sudoers.d/ -p wa -k privilege
+-w /usr/bin/su -p x -k privilege
+# 원격 접속 설정
+-w /etc/ssh/sshd_config -p wa -k sshd
+-w /etc/ssh/sshd_config.d/ -p wa -k sshd
+# 예약 작업
+-w /etc/crontab -p wa -k cron
+-w /etc/cron.d/ -p wa -k cron
+-w /var/spool/cron/ -p wa -k cron
+# 일반 사용자가 root 권한으로 실행한 모든 명령 (sudo 포함)
+-a always,exit -F arch=b64 -S execve -F euid=0 -F auid>=1000 -F auid!=unset -k root_command

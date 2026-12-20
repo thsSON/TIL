@@ -1,0 +1,119 @@
+# harden.sh 1차 실행 (sudo-rs 문제로 sudo 기록 단계에서 중단 → 문법 검사로 원복)
+16:02:33 [INFO] 백업 폴더: /var/backups/hardening/20261220_160233
+
+16:02:33 [STEP] SSH 하드닝: 포트 2222, root 차단, 키 인증만, 허용 계정 그룹 sshusers (dev)
+16:02:33 [DONE] /etc/issue.net
+16:02:33 [DONE] /etc/ssh/sshd_config.d/00-hardening.conf
+16:02:34 [DONE] SSH 대기 포트 2222 확인
+
+16:02:34 [STEP] 패스워드 복잡성 (pwquality) / 계정 잠금 (faillock)
+16:02:34 [DONE] /etc/security/pwquality.conf.d/90-hardening.conf
+16:02:34 [DONE] /etc/security/faillock.conf
+16:02:34 [DONE] /usr/share/pam-configs/faillock
+16:02:34 [DONE] /usr/share/pam-configs/faillock_notify
+16:02:35 [DONE] common-auth: 3줄의 pam_faillock 적용
+
+16:02:35 [STEP] su 명령 제한 (sudo 그룹만)
+16:02:35 [DONE] /etc/pam.d/su pam_wheel
+
+16:02:35 [STEP] 패스워드 사용 기간 / UMASK / 세션 타임아웃
+16:02:35 [DONE] /etc/login.defs PASS_MAX_DAYS: 99999 → 90
+16:02:35 [DONE] /etc/login.defs PASS_MIN_DAYS: 0 → 1
+16:02:35 [SKIP] /etc/login.defs PASS_WARN_AGE=7
+16:02:35 [DONE] /etc/login.defs UMASK: 없음 → 022
+16:02:35 [DONE] chage dev: 0 99999 7 → 1 90 7
+16:02:35 [DONE] /etc/profile.d/99-hardening.sh
+
+16:02:35 [STEP] 중요 파일 권한
+16:02:35 [DONE] /etc/shadow 권한 root:shadow 640 → root:shadow 400
+16:02:35 [DONE] /etc/gshadow 권한 root:shadow 640 → root:shadow 400
+16:02:35 [DONE] /etc/rsyslog.conf 권한 root:root 644 → root:root 640
+16:02:35 [DONE] /etc/crontab 권한 root:root 644 → root:root 640
+
+16:02:35 [STEP] 호스트 방화벽 (ufw): 기본 차단, SSH(2222)만 허용
+Default incoming policy changed to 'deny'
+(be sure to update your rules accordingly)
+Default outgoing policy changed to 'allow'
+(be sure to update your rules accordingly)
+Rules updated
+Rules updated (v6)
+Firewall is active and enabled on system startup
+Logging enabled
+
+16:02:36 [STEP] fail2ban: SSH 3회 실패 시 1시간 차단
+16:02:36 [DONE] /etc/fail2ban/jail.d/90-hardening.local
+16:02:39 [DONE] fail2ban sshd jail 동작
+
+16:02:39 [STEP] sudo 사용 기록
+16:02:39 [DONE] /etc/sudoers.d/90-hardening
+/etc/sudoers.d/90-hardening:2:10: syntax error: unknown setting: 'logfile'
+Defaults logfile=/var/log/sudo.log
+/etc/sudoers.d/90-hardening:3:10: syntax error: unknown setting: 'log_year'
+Defaults log_year
+visudo: invalid sudoers file
+16:02:39 [ERROR] sudoers 문법 오류 → 원복
+
+# harden.sh 2차 실행 (rsyslog 방식으로 수정 후, 이미 적용된 단계는 SKIP)
+16:04:10 [INFO] 백업 폴더: /var/backups/hardening/20261220_160410
+
+16:04:10 [STEP] SSH 하드닝: 포트 2222, root 차단, 키 인증만, 허용 계정 그룹 sshusers (dev)
+16:04:10 [SKIP] /etc/issue.net (변경 없음)
+16:04:10 [SKIP] /etc/ssh/sshd_config.d/00-hardening.conf (변경 없음)
+16:04:11 [DONE] SSH 대기 포트 2222 확인
+
+16:04:11 [STEP] 패스워드 복잡성 (pwquality) / 계정 잠금 (faillock)
+16:04:11 [SKIP] /etc/security/pwquality.conf.d/90-hardening.conf (변경 없음)
+16:04:11 [SKIP] /etc/security/faillock.conf (변경 없음)
+16:04:11 [SKIP] /usr/share/pam-configs/faillock (변경 없음)
+16:04:11 [SKIP] /usr/share/pam-configs/faillock_notify (변경 없음)
+16:04:11 [SKIP] pam_faillock 이미 적용
+
+16:04:11 [STEP] su 명령 제한 (sudo 그룹만)
+16:04:11 [SKIP] pam_wheel 이미 적용
+
+16:04:11 [STEP] 패스워드 사용 기간 / UMASK / 세션 타임아웃
+16:04:11 [SKIP] /etc/login.defs PASS_MAX_DAYS=90
+16:04:11 [SKIP] /etc/login.defs PASS_MIN_DAYS=1
+16:04:11 [SKIP] /etc/login.defs PASS_WARN_AGE=7
+16:04:11 [SKIP] /etc/login.defs UMASK=022
+16:04:11 [SKIP] dev 비밀번호 기간 (1/90/7)
+16:04:11 [SKIP] /etc/profile.d/99-hardening.sh (변경 없음)
+
+16:04:11 [STEP] 중요 파일 권한
+16:04:11 [SKIP] /etc/shadow 권한 (root:shadow 400)
+16:04:11 [SKIP] /etc/gshadow 권한 (root:shadow 400)
+16:04:11 [SKIP] /etc/rsyslog.conf 권한 (root:root 640)
+16:04:11 [SKIP] /etc/crontab 권한 (root:root 640)
+
+16:04:11 [STEP] 호스트 방화벽 (ufw): 기본 차단, SSH(2222)만 허용
+Default incoming policy changed to 'deny'
+Default outgoing policy changed to 'allow'
+Skipping adding existing rule
+Skipping adding existing rule (v6)
+16:04:16 [SKIP] ufw 이미 활성
+Logging enabled
+
+16:04:16 [STEP] fail2ban: SSH 3회 실패 시 1시간 차단
+16:04:16 [SKIP] /etc/fail2ban/jail.d/90-hardening.local (변경 없음)
+16:04:19 [DONE] fail2ban sshd jail 동작
+
+16:04:19 [STEP] sudo 사용 기록 → /var/log/sudo.log
+16:04:19 [DONE] /etc/rsyslog.d/30-sudo.conf
+16:04:19 [DONE] /etc/logrotate.d/sudo-log
+
+16:04:19 [STEP] 파일 무결성 점검 (AIDE) 기준 DB
+16:04:19 [DONE] /etc/aide/aide-hardening.conf
+16:04:19 [DONE] /usr/local/sbin/aide_check.sh
+16:04:19 [DONE] /etc/cron.d/aide-check
+Removed '/etc/systemd/system/timers.target.wants/dailyaidecheck.timer'.
+16:04:19 [DONE] /etc/wsl.conf generateHosts=false
+
+16:04:19 [STEP] auditd 규칙 (실제 서버용. WSL 에서는 커널 감사 기능을 쓸 수 없어 설치만)
+16:04:19 [DONE] /etc/audit/rules.d/90-hardening.rules
+
+16:04:19 [STEP] 보안 패치 적용 (apt-get upgrade)
+16:05:29 [DONE] 패키지 업데이트
+16:05:30 [DONE] AIDE 기준 DB 생성 (356K)
+
+16:05:30 [INFO] 하드닝 완료. 되돌리기: sudo ./harden/harden.sh --rollback /var/backups/hardening/20261220_160410
+16:05:30 [INFO] SSH 접속: ssh -p 2222 <계정>@<서버>  (공개키 인증만 가능, 허용 그룹: sshusers)

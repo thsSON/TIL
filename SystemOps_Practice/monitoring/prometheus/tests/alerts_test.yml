@@ -278,3 +278,108 @@ tests:
             exp_annotations:
               summary: "24시간 안에 디스크가 가득 찰 것으로 예상: /"
               description: "최근 6시간의 증가 추세로 계산했습니다."
+
+  # ── 보안 ──────────────────────────────────────────────────────────────
+  - name: 방화벽이 1분 넘게 꺼져 있으면 FirewallDisabled
+    interval: 15s
+    input_series:
+      - series: 'host_firewall_active'
+        values: '1 1 0 0 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 45s
+        alertname: FirewallDisabled
+        exp_alerts: []
+      - eval_time: 105s
+        alertname: FirewallDisabled
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: "호스트 방화벽(ufw)이 꺼져 있음"
+              description: "모든 포트가 외부에 노출된 상태입니다. 누가 왜 껐는지 sudo 기록(/var/log/sudo.log)을 확인하세요."
+
+  - name: fail2ban 이 새로 IP 를 차단하면 SSHBruteForceBlocked, 10분 뒤 해제
+    interval: 1m
+    input_series:
+      - series: 'fail2ban_banned_total{jail="sshd"}'
+        values: '0 0 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: SSHBruteForceBlocked
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: SSHBruteForceBlocked
+        exp_alerts:
+          - exp_labels: {severity: warning, jail: sshd}
+            exp_annotations:
+              summary: "SSH 무차별 대입 시도 차단 (1건, 최근 10분)"
+              description: "fail2ban 이 IP 를 차단했습니다. fail2ban-client status sshd 로 출발지를 확인하고 반복되면 출발지 대역 차단을 검토하세요."
+      - eval_time: 15m
+        alertname: SSHBruteForceBlocked
+        exp_alerts: []
+
+  - name: SSH 인증 실패가 5분에 20건을 넘는 상태가 2분 지속되면 SSHAuthFailuresHigh
+    interval: 1m
+    input_series:
+      - series: 'ssh_auth_failures_5m'
+        values: '3 5 30 40 45 50'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: SSHAuthFailuresHigh
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: SSHAuthFailuresHigh
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "SSH 인증 실패 급증: 최근 5분 50건"
+              description: "fail2ban 이 차단하지 못하는 분산 공격(여러 IP)일 수 있습니다. journalctl -u ssh 로 출발지를 확인하세요."
+
+  - name: AIDE 가 변경을 탐지하면 FileIntegrityChanged
+    interval: 1m
+    input_series:
+      - series: 'aide_changed_entries{change="added"}'
+        values: '0x5'
+      - series: 'aide_changed_entries{change="changed"}'
+        values: '0 0 2 2 2 2'
+      - series: 'aide_changed_entries{change="removed"}'
+        values: '0x5'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: FileIntegrityChanged
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: FileIntegrityChanged
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "중요 파일 변경 탐지 (AIDE): 2건"
+              description: "승인된 변경(패치·설정 변경)인지 확인하세요. 승인된 변경이면 기준 DB 를 갱신하고, 아니면 침해 사고로 대응합니다. 로그: /var/log/aide/"
+
+  - name: 보안 점검 취약 항목이 있으면 SecurityAuditVulnerable, 8일 넘게 점검이 없으면 SecurityAuditStale
+    interval: 1d
+    input_series:
+      - series: 'security_audit_items{result="vulnerable"}'
+        values: '0 0 0 0 0 0 0 0 0 2'
+      - series: 'security_audit_last_run_timestamp_seconds'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 7d
+        alertname: SecurityAuditStale
+        exp_alerts: []
+      - eval_time: 9d
+        alertname: SecurityAuditStale
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "보안 점검이 8일 넘게 실행되지 않음 (주 1회 예정)"
+              description: "/etc/cron.d/security-monitoring 을 확인하세요."
+      - eval_time: 8d
+        alertname: SecurityAuditVulnerable
+        exp_alerts: []
+      - eval_time: 9d
+        alertname: SecurityAuditVulnerable
+        exp_alerts:
+          - exp_labels: {severity: warning, result: vulnerable}
+            exp_annotations:
+              summary: "보안 점검 취약 항목 2건"
+              description: "최근 점검 리포트(/var/log/security_audit/latest/report.html)를 확인하고 조치하거나 예외 승인을 받으세요."

@@ -9,5 +9,5 @@ FROM="${2:-now-1h}"
 PW="$(sed -n 's/^GRAFANA_ADMIN_PASSWORD=//p' .env)"
 mkdir -p "$(dirname "$OUT")"
 curl -sf -u "admin:$PW" -o "$OUT" \
-  "http://localhost:3000/render/d/systemops-overview?orgId=1&from=$FROM&to=now&width=1600&height=1500&tz=Asia%2FSeoul&kiosk"
+  "http://localhost:3000/render/d/systemops-overview?orgId=1&from=$FROM&to=now&width=1600&height=1750&tz=Asia%2FSeoul&kiosk"
 file "$OUT"
