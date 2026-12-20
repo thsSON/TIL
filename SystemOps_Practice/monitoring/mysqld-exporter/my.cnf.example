@@ -1,0 +1,6 @@
+# mysqld_exporter 접속 정보 (scripts/create_exporter_user.sh 가 my.cnf 를 만들어 줌)
+[client]
+user=exporter
+password=change_me_exporter
+host=mysql
+port=3306

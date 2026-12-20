@@ -1,0 +1,10 @@
+# grafana/dashboards 폴더의 JSON 대시보드를 자동으로 불러옴 (대시보드를 코드로 관리)
+apiVersion: 1
+providers:
+  - name: lab
+    folder: SystemOps
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards

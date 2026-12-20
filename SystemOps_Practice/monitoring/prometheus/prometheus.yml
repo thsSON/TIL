@@ -1,0 +1,38 @@
+# Prometheus 설정
+global:
+  scrape_interval: 15s       # 지표 수집 주기
+  evaluation_interval: 15s   # 알림 규칙 평가 주기
+  external_labels:
+    env: lab
+
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  # 운영 서버(Ubuntu)의 node_exporter: CPU, 메모리, 디스크, 네트워크 + 백업 상태(textfile collector)
+  # 컨테이너에서 WSL 서버로는 host.docker.internal 로 접속 (Docker Desktop 환경)
+  - job_name: node
+    static_configs:
+      - targets: ["host.docker.internal:9100"]
+        labels:
+          instance: db-server
+
+  - job_name: mysql
+    static_configs:
+      - targets: ["mysqld-exporter:9104"]
+        labels:
+          instance: db-server
+
+  # 모니터링 스택 자체도 감시 (감시 시스템이 죽으면 알 수 없으므로)
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: alertmanager
+    static_configs:
+      - targets: ["alertmanager:9093"]

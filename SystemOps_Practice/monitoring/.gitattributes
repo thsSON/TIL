@@ -1,0 +1,2 @@
+# Linux 컨테이너·서버에서 읽는 파일이므로 줄바꿈을 LF로 유지
+* text=auto eol=lf

@@ -1,7 +1,7 @@
 # 🚨 장애 복구 훈련 절차서 (DR Drill)
 
 > 직접 실행하는 실습입니다. 약 30분 걸립니다.
-> 📅 **진행 시점: Phase 2(모니터링) 완료 후.** 그때 "모니터링 알림으로 장애 탐지" 단계를 추가해서, 탐지부터 복구까지 전체 RTO를 잽니다.
+> 📅 Phase 1(백업) + Phase 2(모니터링) **통합 훈련**입니다. 장애를 **모니터링 알림으로 탐지**하는 것부터 복구까지 전체 RTO를 잽니다.
 > 끝나면 [장애 보고서 템플릿](../../docs/incident_report_template.md)을 복사해 `docs/reports/`에 결과를 남기세요.
 
 ## 1. 목표 수준 (RPO / RTO)
@@ -20,9 +20,20 @@ Ubuntu 터미널에서 진행합니다. 각 단계의 시각을 메모해 두세
 
 ### 0) 준비
 
+터미널을 **두 개** 엽니다. 하나는 작업용, 하나는 알림 확인용입니다.
+
 ```bash
+# [터미널 2] 알림 수신 화면 (훈련 내내 켜 둠)
+docker logs -f --since 1m mon-alert-sink
+```
+
+브라우저에서 Grafana 대시보드(http://localhost:3000)도 열어 두세요. 비밀번호는 `monitoring/.env`의 `GRAFANA_ADMIN_PASSWORD`입니다.
+
+```bash
+# [터미널 1] 작업용
 cd /mnt/c/Dev/TIL-main/TIL-main/SystemOps_Practice/db_backup_script
 docker compose up -d --wait
+(cd ../monitoring && docker compose up -d --wait)
 
 ./backup.sh                                  # 훈련 시작 전 백업 (평소에는 새벽 2시 백업이 이 역할)
 cat /var/backups/mysql/backup_status         # last_result=SUCCESS 확인
@@ -42,9 +53,17 @@ date +%T
 mysql --defaults-file=~/.my-restore.cnf -e "DROP DATABASE shop"
 ```
 
-### 3) 장애 탐지 ⏱ **[T1] 시각 기록**
+### 3) 장애 탐지 ⏱ **[T1] 알림이 온 시각 기록**
 
-서비스 담당자가 "주문 조회가 안 된다"고 연락해 온 상황입니다.
+**아무것도 하지 말고 [터미널 2]를 지켜보세요.** 1~2분 안에 다음 알림이 와야 합니다.
+
+```
+[FIRING  ] DatabaseCheckFailed: 서비스 점검 쿼리 실패: shop
+```
+
+- MySQL 서버는 살아 있으므로 `MySQLDown`은 울리지 **않습니다.** 서비스 점검 쿼리(`db_health_exporter.sh`, 1분마다)가 실패해서 탐지됩니다.
+- Grafana 맨 아래 "현재 발생 중인 알림" 표에도 나타납니다.
+- 알림을 받은 뒤 직접 원인을 확인합니다.
 
 ```bash
 mysql --defaults-file=~/.my.cnf -e "SELECT COUNT(*) FROM shop.orders"
@@ -69,6 +88,8 @@ cat /var/backups/mysql/restore_status        # 마지막 복원 테스트 결과
 
 ### 5) 검증 ⏱ **[T3] 완료 시각 기록**
 
+[터미널 2]에 `[RESOLVED] DatabaseCheckFailed` 알림이 오면 모니터링 관점에서도 복구된 것입니다(1~2분 걸림). 데이터도 직접 확인합니다.
+
 ```bash
 mysql --defaults-file=~/.my.cnf -e "SELECT COUNT(*) FROM shop.customers; SELECT COUNT(*) FROM shop.orders; SHOW PROCEDURE STATUS WHERE Db='shop'\G" | grep -E "COUNT|Name"
 ```
@@ -80,7 +101,7 @@ mysql --defaults-file=~/.my.cnf -e "SELECT COUNT(*) FROM shop.customers; SELECT 
 
 | 항목 | 계산 |
 |---|---|
-| 탐지 시간 | T1 − T0 |
+| 탐지 시간 | T1 − T0 (알림이 오기까지) |
 | 판단 시간 | T2 − T1 |
 | 복구 + 검증 시간 | T3 − T2 |
 | **실측 RTO** | **T3 − T0** (목표 30분 이내인가?) |

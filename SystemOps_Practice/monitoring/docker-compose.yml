@@ -1,0 +1,111 @@
+# 모니터링 스택: Prometheus + Alertmanager + Grafana + mysqld_exporter
+# 사용법:
+#   cp .env.example .env    # 비밀번호 수정
+#   docker compose up -d --wait
+#
+# 전제:
+#   - Phase 1 실습 환경(db_backup_script)이 실행 중 (MySQL 컨테이너, 네트워크 db_backup_script_default)
+#   - node_exporter 는 서버(Ubuntu)에 직접 설치 (실제 서버와 같은 방식, systemd 서비스)
+# 모든 포트는 127.0.0.1 에만 엽니다.
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    container_name: mon-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      # 실습 PC 디스크 보호: 7일 또는 1GB 중 먼저 도달하는 기준으로 오래된 데이터 삭제
+      - --storage.tsdb.retention.time=7d
+      - --storage.tsdb.retention.size=1GB
+      - --web.enable-lifecycle          # 설정 변경 후 POST /-/reload 로 재적재
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks: [monitoring]
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:v0.35.1
+    container_name: mon-alertmanager
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    ports:
+      - "127.0.0.1:9093:9093"
+    volumes:
+      - ./alertmanager:/etc/alertmanager:ro
+      - alertmanager-data:/alertmanager
+    networks: [monitoring]
+    restart: unless-stopped
+
+  # 알림 수신 확인용 (Slack 대신). 받은 알림을 alert-sink/data/alerts.jsonl 에 한 줄씩 기록
+  alert-sink:
+    image: python:3-alpine
+    container_name: mon-alert-sink
+    command: ["python", "-u", "/app/sink.py"]
+    volumes:
+      - ./alert-sink:/app
+    networks: [monitoring]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.4.0
+    container_name: mon-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?.env 파일에 GRAFANA_ADMIN_PASSWORD를 설정하세요}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/overview.json
+      # 대시보드를 PNG로 저장할 때 사용 (renderer 는 render 프로필로만 실행)
+      GF_RENDERING_SERVER_URL: http://renderer:8081/render
+      GF_RENDERING_CALLBACK_URL: http://grafana:3000/
+      # Grafana 13은 기본 토큰을 쓰면 시작을 거부한다 → .env 의 무작위 토큰을 양쪽에 같게 설정
+      GF_RENDERING_RENDERER_TOKEN: ${RENDERER_TOKEN:?.env 파일에 RENDERER_TOKEN을 설정하세요}
+      TZ: Asia/Seoul
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    networks: [monitoring]
+    restart: unless-stopped
+
+  # 대시보드 화면 캡처용 (평소에는 띄우지 않음):
+  #   docker compose --profile render up -d renderer && ./scripts/capture_dashboard.sh
+  renderer:
+    image: grafana/grafana-image-renderer:latest
+    profiles: ["render"]
+    environment:
+      AUTH_TOKEN: ${RENDERER_TOKEN:?.env 파일에 RENDERER_TOKEN을 설정하세요}
+    networks: [monitoring]
+
+  mysqld-exporter:
+    image: prom/mysqld-exporter:v0.21.0
+    container_name: mon-mysqld-exporter
+    command:
+      - --config.my-cnf=/etc/mysqld-exporter/my.cnf
+    volumes:
+      - ./mysqld-exporter/my.cnf:/etc/mysqld-exporter/my.cnf:ro
+    networks: [monitoring, backup-lab]
+    restart: unless-stopped
+
+networks:
+  monitoring:
+  # Phase 1 의 docker compose 가 만든 네트워크에 붙어서 MySQL 컨테이너에 접속
+  backup-lab:
+    external: true
+    name: db_backup_script_default
+
+volumes:
+  prometheus-data:
+  alertmanager-data:
+  grafana-data:

@@ -47,7 +47,7 @@
 ### 2-3. 실습 환경
 
 - Windows 11 + **WSL2 Ubuntu + Docker** (모든 실습을 컨테이너로 구성)
-- 하드웨어: RAM 16GB / 32스레드 (충분함) · 디스크 여유 **60GB 이상 권장** (2026-12-20 기준 33GB → 확보 필요)
+- 하드웨어: RAM 16GB / 32스레드 (충분함) · 디스크 여유 **60GB 이상 권장** (확보 완료: 62GB)
 
 ---
 
@@ -84,7 +84,7 @@
 
 - [x] WSL 업데이트(3.0.5) 및 Ubuntu 26.04.1 LTS 설치, 일반 사용자 계정 생성
 - [x] Docker Desktop 설치 (사용자별 설치, WSL 2 백엔드) 및 Ubuntu 연동
-- [ ] 디스크 여유 공간 60GB 이상 확보
+- [x] 디스크 여유 공간 60GB 이상 확보 (62GB)
 - [x] 확인: WSL에서 `docker run hello-world` 성공 (2026-12-20)
 
 ### Phase 1. 백업 시스템 운영 수준으로 완성 ⭐ (1~2주)
@@ -110,7 +110,7 @@
 - [x] **복원 테스트 자동화 (`restore_test.sh`)**
   - [x] Docker로 띄운 임시 MySQL에 복원
   - [x] 복원한 DB를 다시 덤프해 원본 백업과 비교 + 테이블별 행 수 리포트
-  - [x] 손상 백업 감지 테스트 `tests/test_restore.sh` 8/8 통과
+  - [x] 손상 백업 감지 테스트 `tests/test_restore.sh` 9/9 통과
 - [x] crontab 등록 및 실행 결과 확인 (매일 02:00 백업, 02:30 복원 테스트)
 - [x] 장애 시나리오 정의 및 절차서 작성: `db_backup_script/docs/DR_DRILL.md`
   - 실제 훈련(DB 삭제 → 복구)은 **Phase 2 이후 모니터링과 묶어서** 진행 (알림으로 탐지 → 복구까지 전체 RTO 측정)
@@ -134,16 +134,21 @@
 ### Phase 2. 모니터링 (1~2주)
 📁 `monitoring/`
 
-- [ ] Prometheus + Grafana + Alertmanager (Docker Compose)
-  - Docker로 구성하기 쉽고 대시보드를 코드(JSON)로 관리할 수 있어 선택. Zabbix는 개념만 비교 정리
-- [ ] 서버 지표 수집 (node_exporter): CPU, 메모리, 디스크, 네트워크
-- [ ] MySQL 지표 수집 (mysqld_exporter)
-- [ ] 백업 성공/실패, 마지막 백업 시각, 백업 크기를 지표로 추가 (`backup_status` 파일 → textfile collector)
-- [ ] 알림 임계치 설정 (예: 디스크 80%, 백업 24시간 이상 미수행)
-- [ ] 장애 실습: CPU 부하, 디스크 증가, MySQL 중지, 백업 실패 → 알림 확인
-- [ ] 대시보드 화면 캡처
+- [x] Prometheus + Grafana + Alertmanager (Docker Compose, 모든 포트 127.0.0.1)
+  - Docker로 구성하기 쉽고 대시보드를 코드(JSON)로 관리할 수 있어 선택. Zabbix는 `INTERVIEW.md`에 비교 정리
+- [x] 서버 지표 수집: node_exporter를 서버에 직접 설치 (systemd, 실제 서버와 같은 방식)
+- [x] MySQL 지표 수집: mysqld_exporter + 최소 권한 전용 계정 (업무 DB 접근 불가)
+- [x] 백업 성공/실패, 마지막 성공 시각, 크기를 지표로 추가 (상태 파일 → textfile collector)
+- [x] **서비스 점검 쿼리** 추가: MySQL은 살아 있어도 DB 삭제 등으로 서비스가 안 되는 경우 탐지 (훈련 준비 중 빈틈 발견)
+- [x] 알림 규칙 15개 (서버 6, MySQL 3, 백업 6) + 억제 규칙 3개
+- [x] 알림 규칙 단위 테스트 `promtool test rules` 14개 그룹 통과
+- [x] 장애 실습 (자동 테스트): MySQL 중단, DB 삭제, exporter 중단, node_exporter 중단, 백업 실패, CPU 과부하, 디스크 85%·95% → 탐지·알림·해결까지 시간 측정
+  - 발견해서 고친 문제: 읽기 전용 디스크 오탐, `/mnt` 미수집, Grafana 13 렌더러 토큰, 상태 패널 표시 등
+- [x] 대시보드 화면 캡처 (`monitoring/evidence/`)
+- [x] 면접 예상 질문 `monitoring/INTERVIEW.md`
+- [ ] **본인:** Phase 1·2 `INTERVIEW.md` 읽고 본인 말로 설명할 수 있는지 확인
 - [ ] ⭐ **통합 장애 복구 훈련 (본인 직접, Phase 1 훈련 포함)**
-  - [ ] Claude: `DR_DRILL.md`에 알림 단계 추가 (DB 중지·삭제 → 알림 수신 → 복구)
+  - [x] Claude: `DR_DRILL.md`에 알림 단계 추가 (DB 삭제 → `DatabaseCheckFailed` 알림 수신 → 복구)
   - [ ] 훈련 A: 운영 DB 삭제 → 알림으로 탐지 → `restore.sh` 복구 → 실측 RTO·데이터 손실(RPO) 기록
   - [ ] 훈련 B (선택): 로컬 백업 디스크 유실 → 원격 백업으로 복구 (`restore.sh -o`)
   - [ ] 장애 보고서 작성: `docs/reports/` ([템플릿](docs/incident_report_template.md))
@@ -243,9 +248,9 @@ SystemOps_Practice/
 
 | Phase | 주제 | 구분 | 상태 | 시작 | 완료 |
 |---|---|---|:---:|---|---|
-| 0 | 실습 환경 준비 | 핵심 | 🟢 완료 (디스크 확보 제외) | 2026-12-20 | 2026-12-20 |
+| 0 | 실습 환경 준비 | 핵심 | 🟢 완료 | 2026-12-20 | 2026-12-20 |
 | 1 | 백업 시스템 | 핵심 | 🟢 구현 완료 (복구 훈련은 Phase 2로 이동, 면접 질문 확인 남음) | 2026-12-20 | 2026-12-20 |
-| 2 | 모니터링 + 통합 장애 훈련 | 핵심 | ⚪ 대기 | | |
+| 2 | 모니터링 + 통합 장애 훈련 | 핵심 | 🟢 구현 완료 (**본인 통합 장애 훈련·면접 질문 확인 남음**) | 2026-12-20 | 2026-12-20 |
 | 3 | 보안 운영 | 핵심 | ⚪ 대기 | | |
 | 4 | 인프라 자동화 | 핵심 | ⚪ 대기 | | |
 | – | 메일 | 선택 | ⚪ 대기 | | |

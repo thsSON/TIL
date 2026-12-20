@@ -1,0 +1,10 @@
+# Grafana 시작 시 자동으로 Prometheus 데이터 소스를 등록 (UI에서 손으로 설정하지 않음)
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false

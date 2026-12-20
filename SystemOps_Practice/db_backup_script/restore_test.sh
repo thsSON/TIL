@@ -185,12 +185,21 @@ test_one() {
   log INFO "[$db] 통과: 테이블 ${#counts[@]}개 (${report// /, }), 복원 ${restore_sec}초, 전체 $(( SECONDS - started ))초"
 }
 
+# 키 이름은 backup_status / offsite_status 와 같게 맞춘다 (모니터링에서 같은 방식으로 읽기 위해)
+# 실패해도 마지막 성공 시각은 유지한다
 write_status() {
   [[ -n "$STATUS_FILE" ]] || return 0
+  local now last_success=0
+  now="$(date +%s)"
+  if [[ -f "$STATUS_FILE" ]]; then
+    last_success="$(sed -n 's/^last_success_epoch=//p' "$STATUS_FILE")"; last_success="${last_success:-0}"
+  fi
+  [[ "$1" == "SUCCESS" ]] && last_success="$now"
   {
-    echo "last_restore_test_time=$(date '+%F %T')"
-    echo "last_restore_test_epoch=$(date +%s)"
-    echo "last_restore_test_result=$1"
+    echo "last_run_time=$(date '+%F %T')"
+    echo "last_run_epoch=$now"
+    echo "last_result=$1"
+    echo "last_success_epoch=$last_success"
     echo "files_tested=$2"
     echo "files_failed=$3"
     echo "duration_seconds=$SECONDS"

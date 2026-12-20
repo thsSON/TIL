@@ -69,7 +69,7 @@ db_backup_script/
 │   └── 02_backup_user.sh  # 백업 전용 계정 (읽기 권한만)
 ├── tests/
 │   ├── test_backup.sh            # backup.sh 정상·장애 시나리오 (23개)
-│   ├── test_restore.sh           # restore_test.sh 손상 백업 감지 (8개)
+│   ├── test_restore.sh           # restore_test.sh 손상 백업 감지 (9개)
 │   └── test_offsite_restore.sh   # offsite.sh·restore.sh 원격 백업·장애 복구 (19개)
 └── evidence/              # 실제 실행 결과 기록
 ```
@@ -250,7 +250,7 @@ restic 0.18은 append-only 서버가 스냅샷 삭제를 403으로 거부해도 
 | 10 | 잘못된 설정값 | 종료 코드 2 | ✅ |
 | 11 | 실패 시 Slack 알림 | 로컬 가짜 Webhook 서버가 FAILURE 메시지 수신 | ✅ |
 
-### restore_test.sh — `tests/test_restore.sh` 8/8 통과
+### restore_test.sh — `tests/test_restore.sh` 9/9 통과
 
 | # | 시나리오 | 기대 결과 | 결과 |
 |---|---|---|:---:|
@@ -261,7 +261,7 @@ restic 0.18은 append-only 서버가 스냅샷 삭제를 403으로 거부해도 
 | 5 | 복원은 되지만 값이 조용히 바뀌는 백업 | 재덤프 비교에서 차이 감지 | ✅ |
 | 6 | 테이블 정의가 없는 백업 | 실패 | ✅ |
 | 7 | 존재하지 않는 파일 | 실패 | ✅ |
-| 8 | 상태 파일 기록 | `last_restore_test_result=SUCCESS` | ✅ |
+| 8 | 상태 파일 기록 | `last_result=SUCCESS`, `last_success_epoch` 기록 | ✅ |
 
 ### offsite.sh · restore.sh — `tests/test_offsite_restore.sh` 19/19 통과
 

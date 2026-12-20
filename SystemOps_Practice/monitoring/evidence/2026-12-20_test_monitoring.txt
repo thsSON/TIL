@@ -1,0 +1,32 @@
+# tests/test_monitoring.sh (서비스 DB 삭제 시나리오 추가 후)
+# Prometheus 3.17.0 / Alertmanager 0.35.1 / Grafana 13.4.0 / node_exporter 1.10.2 / Ubuntu 26.04.1 (WSL2, 32코어)
+
+[0] 기준 상태
+  ✅ 모든 수집 대상 up
+  ✅ firing 알림 없음
+[MySQL 중단]
+  ✅ MySQLDown firing (장애 후 51초)
+  ✅ 알림 수신 (alert-sink, 장애 후 61초)
+  ✅ 복구 후 resolved 알림 수신 (61초)
+[mysqld_exporter 중단]
+  ✅ TargetDown firing (장애 후 79초)
+  ✅ 알림 수신 (alert-sink, 장애 후 88초)
+  ✅ 복구 후 resolved 알림 수신 (61초)
+[서비스 DB 삭제 (MySQL은 정상)]
+  ✅ DatabaseCheckFailed firing (장애 후 76초)
+  ✅ 알림 수신 (alert-sink, 장애 후 88초)
+  ✅ 복구 후 resolved 알림 수신 (57초)
+  ✅ MySQLDown 은 울리지 않음 (서버 장애와 서비스 장애를 구분)
+[백업 실패]
+  ✅ BackupJobFailed firing (장애 후 9초)
+  ✅ 알림 수신 (alert-sink, 장애 후 18초)
+  ✅ 복구 후 resolved 알림 수신 (61초)
+
+| 시나리오 | 알림 | 탐지(firing) | 알림 수신 | 복구 후 resolved |
+|---|---|---|---|---|
+| MySQL 중단 | MySQLDown | 51초 | 61초 | 61초 |
+| mysqld_exporter 중단 | TargetDown | 79초 | 88초 | 61초 |
+| 서비스 DB 삭제 (MySQL은 정상) | DatabaseCheckFailed | 76초 | 88초 | 57초 |
+| 백업 실패 | BackupJobFailed | 9초 | 18초 | 61초 |
+
+결과: 통과 15 / 실패 0

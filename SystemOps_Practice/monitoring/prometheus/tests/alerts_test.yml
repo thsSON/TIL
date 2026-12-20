@@ -1,0 +1,280 @@
+# 알림 규칙 단위 테스트 (promtool test rules)
+# 실행: docker run --rm -v "$PWD/prometheus:/etc/prometheus:ro" --entrypoint promtool \
+#         prom/prometheus:v3.17.0 test rules /etc/prometheus/tests/alerts_test.yml
+#
+# 실제로 26시간을 기다리거나 디스크를 90%까지 채울 수 없는 조건을 가상의 시계열로 검증한다.
+# 각 규칙마다 "울려야 할 때 울리는지"와 "울리면 안 될 때 조용한지"를 함께 확인한다.
+# Prometheus 3.x 는 annotations 도 비교하므로, 알림 문구의 템플릿(숫자 표시 등)까지 함께 검증된다.
+# promtool 의 시간은 0초에서 시작하므로 time() 은 eval_time 과 같다.
+
+rule_files:
+  - ../rules/alerts.yml
+
+evaluation_interval: 15s
+
+tests:
+  # ── 백업 ──────────────────────────────────────────────────────────────
+  - name: 백업 실패는 즉시 알림
+    interval: 1m
+    input_series:
+      - series: 'backup_last_success{type="local",result="SUCCESS"}'
+        values: '1x5'
+      - series: 'backup_last_success{type="offsite",result="FAILURE"}'
+        values: '0x5'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: BackupJobFailed
+        exp_alerts:
+          - exp_labels: {severity: critical, type: offsite, result: FAILURE}
+            exp_annotations:
+              summary: "백업 작업 실패: offsite (결과 FAILURE)"
+              description: "마지막 offsite 작업이 실패했습니다. /var/backups/mysql/logs/ 의 로그를 확인하세요."
+
+  - name: 마지막 성공 후 26시간이 지나야 BackupTooOld
+    interval: 1h
+    input_series:
+      # 0초(시작 시각)에 마지막으로 성공한 뒤 성공 기록이 없음
+      - series: 'backup_last_success_timestamp_seconds{type="local"}'
+        values: '0x30'
+    alert_rule_test:
+      - eval_time: 25h
+        alertname: BackupTooOld
+        exp_alerts: []
+      - eval_time: 27h
+        alertname: BackupTooOld
+        exp_alerts:
+          - exp_labels: {severity: critical, type: local}
+            exp_annotations:
+              summary: "local 이 26시간 넘게 성공하지 못함"
+              description: "마지막 성공 후 1d 3h 0m 0s 지났습니다. cron 실행 여부와 서버 가동 상태를 확인하세요."
+
+  - name: 지표 파일이 10분 넘게 갱신되지 않으면 BackupMetricsStale
+    interval: 1m
+    input_series:
+      - series: 'node_textfile_mtime_seconds{file="/var/lib/prometheus/node-exporter/backup.prom"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: BackupMetricsStale
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: BackupMetricsStale
+        exp_alerts:
+          - exp_labels: {severity: warning, file: /var/lib/prometheus/node-exporter/backup.prom}
+            exp_annotations:
+              summary: "백업 지표가 10분 넘게 갱신되지 않음"
+              description: "backup_status_exporter.sh 의 cron 실행을 확인하세요. 이 상태에서는 백업 알림을 믿을 수 없습니다."
+
+  - name: 지표 파일 자체가 없으면 5분 뒤 BackupMetricsMissing
+    interval: 1m
+    input_series:
+      - series: 'node_textfile_mtime_seconds{file="/var/lib/prometheus/node-exporter/other.prom"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: BackupMetricsMissing
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: BackupMetricsMissing
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "백업 지표 파일(backup.prom)이 없음"
+              description: "node_exporter textfile 디렉토리에 backup.prom 이 없습니다."
+
+  - name: 백업 크기가 절반 아래로 줄면 BackupSizeDropped
+    interval: 1h
+    input_series:
+      - series: 'backup_local_size_bytes'
+        values: '1000x10 400x2'
+    alert_rule_test:
+      - eval_time: 10h
+        alertname: BackupSizeDropped
+        exp_alerts: []
+      - eval_time: 11h
+        alertname: BackupSizeDropped
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "백업 크기가 최근 최대치의 절반 아래로 감소"
+              description: "현재 400B. 데이터가 대량 삭제되었거나 백업이 일부만 되었을 수 있습니다."
+
+  - name: 상태 파일이 없으면 5분 뒤 BackupStatusMissing
+    interval: 1m
+    input_series:
+      - series: 'backup_status_file_present{type="restore_test"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: BackupStatusMissing
+        exp_alerts:
+          - exp_labels: {severity: warning, type: restore_test}
+            exp_annotations:
+              summary: "백업 상태 파일 없음: restore_test"
+              description: "해당 작업이 한 번도 실행되지 않았거나 상태 파일이 사라졌습니다."
+
+  # ── MySQL ─────────────────────────────────────────────────────────────
+  - name: MySQL 접속 불가가 30초 지속되면 MySQLDown
+    interval: 15s
+    input_series:
+      - series: 'mysql_up{instance="db-server",job="mysql"}'
+        values: '1 1 0 0 0 0'     # 30초부터 0
+    alert_rule_test:
+      - eval_time: 45s
+        alertname: MySQLDown
+        exp_alerts: []             # 0이 된 지 15초: 아직 pending
+      - eval_time: 75s
+        alertname: MySQLDown
+        exp_alerts:
+          - exp_labels: {severity: critical, instance: db-server, job: mysql}
+            exp_annotations:
+              summary: "MySQL 접속 불가 (db-server)"
+              description: "mysqld_exporter 가 MySQL 에 접속하지 못합니다. 서비스 중단입니다. 컨테이너·프로세스 상태와 에러 로그를 확인하세요."
+
+  - name: 서비스 점검 쿼리가 1분 넘게 실패하면 DatabaseCheckFailed
+    interval: 15s
+    input_series:
+      - series: 'db_health_check_success{db="shop"}'
+        values: '1 1 0 0 0 0 0 0 0'   # 30초부터 실패
+      - series: 'db_health_check_success{db="hr"}'
+        values: '1x8'
+    alert_rule_test:
+      - eval_time: 60s
+        alertname: DatabaseCheckFailed
+        exp_alerts: []                 # 실패 30초째: pending
+      - eval_time: 105s
+        alertname: DatabaseCheckFailed
+        exp_alerts:
+          - exp_labels: {severity: critical, db: shop}
+            exp_annotations:
+              summary: "서비스 점검 쿼리 실패: shop"
+              description: "MySQL 은 응답하지만 shop 서비스 쿼리가 실패합니다. DB·테이블이 삭제되었거나 권한이 바뀌었는지 확인하세요. 복구: db_backup_script/restore.sh -d shop"
+
+  - name: 연결 수가 최대치의 80%를 넘으면 MySQLTooManyConnections
+    interval: 1m
+    input_series:
+      - series: 'mysql_global_status_threads_connected{instance="db-server"}'
+        values: '50 50 90 90 90 90'
+      - series: 'mysql_global_variables_max_connections{instance="db-server"}'
+        values: '100x5'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: MySQLTooManyConnections
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: MySQLTooManyConnections
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: db-server}
+            exp_annotations:
+              summary: "MySQL 연결 수가 최대치의 90%"
+              description: "max_connections 에 가까워지면 새 연결이 거부됩니다. SHOW PROCESSLIST 로 확인하세요."
+
+  # ── 서버 ──────────────────────────────────────────────────────────────
+  - name: 수집 대상이 1분 넘게 응답 없으면 TargetDown
+    interval: 15s
+    input_series:
+      - series: 'up{job="node",instance="db-server"}'
+        values: '1 0 0 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: TargetDown
+        exp_alerts: []
+      - eval_time: 90s
+        alertname: TargetDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: node, instance: db-server}
+            exp_annotations:
+              summary: "수집 대상 응답 없음: node (db-server)"
+              description: "Prometheus가 1분 넘게 node 지표를 가져오지 못했습니다. 서버·에이전트 중단 또는 네트워크 문제를 확인하세요."
+
+  - name: CPU 90%가 2분 넘게 지속되면 HighCPUUsage
+    interval: 1m
+    input_series:
+      # idle 이 초당 0.1초씩만 증가 → 사용률 90%
+      - series: 'node_cpu_seconds_total{cpu="0",mode="idle",instance="db-server"}'
+        values: '0+6x10'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: HighCPUUsage
+        exp_alerts: []             # rate 계산이 가능해진 1분부터 pending, 아직 2분 안 됨
+      - eval_time: 3m
+        alertname: HighCPUUsage
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: db-server}
+            exp_annotations:
+              summary: "CPU 사용률 높음: 90.0% (db-server)"
+              description: "CPU 사용률이 2분 넘게 85%를 넘었습니다. top / ps 로 원인 프로세스를 확인하세요."
+
+  - name: 메모리 95% 사용이 5분 넘게 지속되면 HighMemoryUsage
+    interval: 1m
+    input_series:
+      - series: 'node_memory_MemAvailable_bytes{instance="db-server"}'
+        values: '50x10'
+      - series: 'node_memory_MemTotal_bytes{instance="db-server"}'
+        values: '1000x10'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: HighMemoryUsage
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: db-server}
+            exp_annotations:
+              summary: "메모리 사용률 높음: 95.0% (db-server)"
+              description: "사용 가능한 메모리가 10% 미만입니다. OOM Killer 로 서비스가 종료될 수 있습니다."
+
+  - name: 디스크 85%는 warning, 95%는 critical (읽기 전용·tmpfs 제외)
+    interval: 1m
+    input_series:
+      - series: 'node_filesystem_avail_bytes{instance="db-server",mountpoint="/",fstype="ext4"}'
+        values: '150x5 50x5'
+      - series: 'node_filesystem_size_bytes{instance="db-server",mountpoint="/",fstype="ext4"}'
+        values: '1000x10'
+      - series: 'node_filesystem_readonly{instance="db-server",mountpoint="/",fstype="ext4"}'
+        values: '0x10'
+      # 읽기 전용 ext4 (WSL 커널 헤더 이미지 같은 것)는 100% 차 있어도 알림이 울리면 안 됨
+      - series: 'node_filesystem_avail_bytes{instance="db-server",mountpoint="/usr/src/headers",fstype="ext4"}'
+        values: '0x10'
+      - series: 'node_filesystem_size_bytes{instance="db-server",mountpoint="/usr/src/headers",fstype="ext4"}'
+        values: '1000x10'
+      - series: 'node_filesystem_readonly{instance="db-server",mountpoint="/usr/src/headers",fstype="ext4"}'
+        values: '1x10'
+      # tmpfs 는 감시 대상에서 제외되어야 함
+      - series: 'node_filesystem_avail_bytes{instance="db-server",mountpoint="/run",fstype="tmpfs"}'
+        values: '0x10'
+      - series: 'node_filesystem_size_bytes{instance="db-server",mountpoint="/run",fstype="tmpfs"}'
+        values: '1000x10'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: DiskSpaceLow
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: db-server, mountpoint: /, fstype: ext4}
+            exp_annotations:
+              summary: "디스크 사용률 80% 초과: / 85.0%"
+              description: "db-server 의 / 여유 공간이 부족해지고 있습니다. 백업 보관 개수와 로그를 확인하세요."
+      - eval_time: 3m
+        alertname: DiskSpaceCritical
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: DiskSpaceCritical
+        exp_alerts:
+          - exp_labels: {severity: critical, instance: db-server, mountpoint: /, fstype: ext4}
+            exp_annotations:
+              summary: "디스크 사용률 90% 초과: / 95.0%"
+              description: "곧 디스크가 가득 찹니다. 백업 스크립트는 MIN_FREE_MB 보다 공간이 적으면 백업을 중단합니다."
+
+  - name: 지금 추세면 24시간 안에 디스크가 가득 차는 경우
+    # 간격을 5분보다 길게 잡으면 instant 조회(lookback 5분)에서 값이 사라져 for 조건이 끊긴다 → 1분 간격
+    interval: 1m
+    input_series:
+      # 1분마다 10MB씩 줄어듦 → 하루에 14.4GB 감소, 여유 10GB
+      - series: 'node_filesystem_avail_bytes{instance="db-server",mountpoint="/",fstype="ext4"}'
+        values: '10000000000-10000000x600'
+      - series: 'node_filesystem_readonly{instance="db-server",mountpoint="/",fstype="ext4"}'
+        values: '0x600'
+    alert_rule_test:
+      - eval_time: 8h
+        alertname: DiskWillFillIn24h
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: db-server, mountpoint: /, fstype: ext4}
+            exp_annotations:
+              summary: "24시간 안에 디스크가 가득 찰 것으로 예상: /"
+              description: "최근 6시간의 증가 추세로 계산했습니다."

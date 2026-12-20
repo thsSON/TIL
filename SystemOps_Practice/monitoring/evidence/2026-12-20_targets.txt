@@ -1,0 +1,5 @@
+# Prometheus 수집 대상 상태
+  File "<string>", line 3
+    for t in json.load(sys.stdin)["data"]["activeTargets"]: print(f"{t[\"labels\"][\"job\"]:13} {t[\"scrapeUrl\"]:45} {t[\"health\"]}")
+                                                                        ^
+SyntaxError: unexpected character after line continuation character

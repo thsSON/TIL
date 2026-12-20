@@ -103,7 +103,9 @@ check "파일 없음으로 실패" 1 "파일이 없습니다"
 echo "[8] 상태 파일 기록 (모니터링 연동용)"
 run_restore_test -f "$GOOD"
 RC=0; OUT="$(cat "$WORK/backups/restore_status")"
-check "last_restore_test_result=SUCCESS" 0 "last_restore_test_result=SUCCESS"
+check "last_result=SUCCESS, last_success_epoch 기록" 0 "last_result=SUCCESS"
+RC=0; OUT="$(grep -c "^last_success_epoch=[1-9]" "$WORK/backups/restore_status")"
+check "last_success_epoch 가 0이 아님" 0 "1"
 
 echo
 echo "결과: 통과 $PASS / 실패 $FAIL"

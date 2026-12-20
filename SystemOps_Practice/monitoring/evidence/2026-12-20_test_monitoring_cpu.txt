@@ -1,0 +1,31 @@
+# tests/test_monitoring.sh --cpu (CPU 시나리오 포함, 1차 실행)
+# Prometheus 3.17.0 / Alertmanager 0.35.1 / Grafana 13.4.0 / node_exporter 1.10.2 / Ubuntu 26.04.1 (WSL2, 32코어)
+
+[0] 기준 상태
+  ✅ 모든 수집 대상 up
+  ✅ firing 알림 없음
+[MySQL 중단]
+  ✅ MySQLDown firing (장애 후 48초)
+  ✅ 알림 수신 (alert-sink, 장애 후 60초)
+  ✅ 복구 후 resolved 알림 수신 (60초)
+[mysqld_exporter 중단]
+  ✅ TargetDown firing (장애 후 78초)
+  ✅ 알림 수신 (alert-sink, 장애 후 88초)
+  ✅ 복구 후 resolved 알림 수신 (61초)
+[백업 실패]
+  ✅ BackupJobFailed firing (장애 후 9초)
+  ✅ 알림 수신 (alert-sink, 장애 후 18초)
+  ✅ 복구 후 resolved 알림 수신 (61초)
+[CPU 과부하 (코어 32개 전부 사용)]
+  ✅ HighCPUUsage firing (장애 후 226초)
+  ✅ 알림 수신 (alert-sink, 장애 후 235초)
+  ✅ 복구 후 resolved 알림 수신 (61초)
+
+| 시나리오 | 알림 | 탐지(firing) | 알림 수신 | 복구 후 resolved |
+|---|---|---|---|---|
+| MySQL 중단 | MySQLDown | 48초 | 60초 | 60초 |
+| mysqld_exporter 중단 | TargetDown | 78초 | 88초 | 61초 |
+| 백업 실패 | BackupJobFailed | 9초 | 18초 | 61초 |
+| CPU 과부하 (코어 32개 전부 사용) | HighCPUUsage | 226초 | 235초 | 61초 |
+
+결과: 통과 14 / 실패 0

@@ -1,0 +1,45 @@
+# Alertmanager 설정: 알림을 묶고(group), 중복을 줄이고(inhibit), 받는 곳(receiver)으로 보낸다
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: lab-sink
+  # 같은 알림 이름·대상끼리 묶어서 한 번에 보냄 (장애 하나에 메시지 수십 개가 쏟아지는 것을 방지)
+  group_by: [alertname, instance, type]
+  group_wait: 10s        # 첫 알림을 보내기 전 같은 그룹 알림을 모으는 시간 (운영: 30s)
+  group_interval: 1m     # 같은 그룹에 새 알림이 추가됐을 때 다시 보내는 간격 (운영: 5m)
+  repeat_interval: 4h    # 해결되지 않은 알림을 다시 보내는 간격
+  routes:
+    - matchers: [severity="critical"]
+      receiver: lab-sink
+      repeat_interval: 1h
+
+# 원인 알림이 울리면 그로 인해 생기는 결과 알림은 보내지 않는다 (알림 피로 줄이기)
+inhibit_rules:
+  # node_exporter 가 죽으면 백업 지표도 갱신되지 않으므로, 백업 지표 알림은 숨긴다
+  - source_matchers: [alertname="TargetDown", job="node"]
+    target_matchers: [alertname=~"BackupMetricsStale|BackupMetricsMissing"]
+  # MySQL 이 죽어 있으면 연결 수 알림은 의미가 없다
+  - source_matchers: [alertname="MySQLDown"]
+    target_matchers: [alertname="MySQLTooManyConnections"]
+    equal: [instance]
+  # 같은 대상에 critical 이 울리면 같은 이름의 warning 은 숨긴다 (예: 디스크 90% 이면 80% 알림 생략)
+  - source_matchers: [severity="critical"]
+    target_matchers: [severity="warning"]
+    equal: [instance, mountpoint]
+
+receivers:
+  # 실습용: 알림을 받아 파일에 기록하는 컨테이너 (alert-sink/data/alerts.jsonl)
+  - name: lab-sink
+    webhook_configs:
+      - url: http://alert-sink:5001/alert
+        send_resolved: true     # 해결됐을 때도 알림 (복구 시각 기록용)
+
+  # 운영 예시: Slack (Webhook URL 은 설정 파일에 직접 쓰지 않고 별도 파일로)
+  # - name: slack-ops
+  #   slack_configs:
+  #     - api_url_file: /etc/alertmanager/secrets/slack_webhook_url
+  #       channel: "#infra-alerts"
+  #       send_resolved: true
+  #       title: '[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}'
+  #       text: '{{ range .Alerts }}{{ .Annotations.summary }}{{ "\n" }}{{ end }}'
