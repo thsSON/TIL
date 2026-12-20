@@ -1,0 +1,152 @@
+---
+# 구성 결과 검증: "설정이 들어갔다"가 아니라 "실제로 동작한다"를 확인한다
+#   ./run.sh verify.yml
+- name: DB 서버 구성 검증
+  hosts: db_servers
+  become: true
+  gather_facts: false
+
+  pre_tasks:
+    # 하드닝 후에는 SSH 포트가 바뀐다. 하드닝된 포트로 실제 로그인이 되면 그 포트를, 아니면 기본 포트를 쓴다.
+    # 배너만 읽고 끊는 확인(wait_for)은 쓰지 않는다: OpenSSH 9.8+ 의 PerSourcePenalties 가
+    # "인증 없이 끊는 접속"을 보낸 출발지를 잠시 차단해서, 바로 뒤의 실제 접속이 거부된다 (실제로 겪은 문제)
+    - name: 접속 포트 결정
+      ansible.builtin.command: >-
+        ssh -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
+        -i {{ ansible_ssh_private_key_file | expanduser }} -p {{ ssh_connect_port_hardened }}
+        {{ ansible_user }}@{{ ansible_host }} true
+      delegate_to: localhost
+      become: false
+      register: verify_hardened_ssh
+      changed_when: false
+      failed_when: false
+
+    - name: 접속 포트 설정
+      ansible.builtin.set_fact:
+        ansible_port: "{{ ssh_connect_port_hardened if verify_hardened_ssh.rc == 0 else ssh_connect_port_initial }}"
+
+  tasks:
+    # ── 접속 ────────────────────────────────────────────────────────────
+    - name: "[SSH] 하드닝된 포트로 키 로그인 성공"
+      ansible.builtin.assert:
+        that: verify_hardened_ssh.rc == 0
+        fail_msg: "{{ ssh_connect_port_hardened }} 로 로그인 실패: {{ verify_hardened_ssh.stderr }}"
+
+    - name: "[SSH] 서버 안에서 22 번은 대기하지 않음"
+      ansible.builtin.command: ss -ltnH
+      register: verify_listen
+      changed_when: false
+      failed_when: verify_listen.stdout is search(':22\\s') or verify_listen.stdout is not search(':' ~ hardening_ssh_port ~ '\\s')
+
+    - name: "[SSH] 최종 적용 설정"
+      ansible.builtin.command: sshd -T
+      register: verify_sshd
+      changed_when: false
+
+    - name: "[SSH] root 로그인 금지, 비밀번호 인증 금지, 허용 그룹"
+      ansible.builtin.assert:
+        that:
+          - "'permitrootlogin no' in verify_sshd.stdout_lines"
+          - "'passwordauthentication no' in verify_sshd.stdout_lines"
+          - "'allowgroups sshusers' in verify_sshd.stdout_lines"
+
+    # ── 서비스·방화벽 ───────────────────────────────────────────────────
+    - name: "[서비스] 상태 수집"
+      ansible.builtin.service_facts:
+
+    - name: "[서비스] 필수 서비스 실행 중"
+      ansible.builtin.assert:
+        that: ansible_facts.services[item].state == 'running'
+        fail_msg: "{{ item }} 가 실행 중이 아님"
+        quiet: true
+      loop: [mysql.service, fail2ban.service, prometheus-node-exporter.service, cron.service, rsyslog.service]
+
+    - name: "[방화벽] 상태"
+      ansible.builtin.command: ufw status
+      register: verify_ufw
+      changed_when: false
+
+    - name: "[방화벽] 활성, SSH 와 모니터링만 허용"
+      ansible.builtin.assert:
+        that:
+          - "'Status: active' in verify_ufw.stdout"
+          - verify_ufw.stdout is search(hardening_ssh_port | string ~ '/tcp\\s+LIMIT')
+          - verify_ufw.stdout is search('9100/tcp\\s+ALLOW\\s+' ~ monitoring_source_cidr)
+
+    # ── 백업·복구 ───────────────────────────────────────────────────────
+    - name: "[백업] 지금 백업 실행"
+      ansible.builtin.command: /opt/mysql-backup/backup.sh -c /etc/mysql-backup/backup.conf
+      become: true
+      become_user: mysqlbackup
+      register: verify_backup
+      changed_when: true
+
+    - name: "[백업] 체크섬 검증"
+      ansible.builtin.shell: cd /var/backups/mysql/daily && sha256sum -c --quiet *.sha256
+      args:
+        executable: /bin/bash
+      changed_when: false
+
+    - name: "[복구] hr DB 삭제 후 restore.sh 로 복구"
+      ansible.builtin.shell: |
+        mysql --defaults-file=/etc/mysql-backup/restore.cnf -e 'DROP DATABASE hr'
+        BACKUP_CONF=/etc/mysql-backup/backup.conf /opt/mysql-backup/restore.sh -d hr -y
+      args:
+        executable: /bin/bash
+      register: verify_restore
+      changed_when: true
+
+    - name: "[복구] 복구된 데이터 확인"
+      ansible.builtin.command: mysql --defaults-file=/etc/mysql-backup/restore.cnf -N -e 'SELECT COUNT(*) FROM hr.employees'
+      register: verify_rows
+      changed_when: false
+      failed_when: verify_rows.stdout != '3'
+
+    - name: "[복구] 소요 시간"
+      ansible.builtin.debug:
+        msg: "{{ verify_restore.stdout_lines | select('search', '소요 시간|복구 완료') | list }}"
+
+    # ── 모니터링 ────────────────────────────────────────────────────────
+    - name: "[모니터링] 백업 지표 즉시 갱신"
+      ansible.builtin.command: /opt/monitoring-exporters/backup_status_exporter.sh /var/backups/mysql
+      environment:
+        BACKUP_TYPES: "local{{ ' offsite' if backup_offsite_enabled | bool else '' }}"
+      changed_when: false
+
+    - name: "[모니터링] Prometheus 가 이 서버를 수집 중 (file_sd 등록 → up == 1)"
+      ansible.builtin.uri:
+        url: "http://localhost:9090/api/v1/query?query=up%7Binstance%3D%22{{ inventory_hostname }}%22%7D"
+        return_content: true
+      delegate_to: localhost
+      become: false
+      register: verify_prom_up
+      until: verify_prom_up.json.data.result | length > 0 and verify_prom_up.json.data.result[0].value[1] == '1'
+      retries: 12
+      delay: 10
+
+    - name: "[모니터링] 이 서버의 백업·보안 지표가 Prometheus 에 도착"
+      ansible.builtin.uri:
+        url: "http://localhost:9090/api/v1/query?query={{ item | urlencode }}"
+        return_content: true
+      delegate_to: localhost
+      become: false
+      register: verify_metric
+      until: verify_metric.json.data.result | length > 0
+      retries: 12
+      delay: 10
+      loop:
+        - 'backup_last_success{instance="{{ inventory_hostname }}",type="local"}'
+        - 'db_health_check_success{instance="{{ inventory_hostname }}",db="shop"}'
+        - 'host_firewall_active{instance="{{ inventory_hostname }}"}'
+        - 'security_audit_items{instance="{{ inventory_hostname }}",result="vulnerable"}'
+
+    # ── 보안 ────────────────────────────────────────────────────────────
+    - name: "[보안] 취약점 점검"
+      ansible.builtin.command: /opt/security-audit/kisa_audit.sh
+      register: verify_audit
+      changed_when: false
+      failed_when: verify_audit.rc != 0
+
+    - name: "[보안] 점검 요약"
+      ansible.builtin.debug:
+        msg: "{{ verify_audit.stdout_lines | select('search', '^(전체|양호율)') | list }}"

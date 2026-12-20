@@ -1,0 +1,14 @@
+# 운영 인벤토리 예시 (실제 값으로 바꿔서 사용)
+# 비밀번호 같은 값은 ansible-vault 로 암호화한다:  ansible-vault encrypt_string '<값>' --name '<변수명>'
+all:
+  vars:
+    ansible_user: ops
+    ssh_connect_port_initial: 22
+    ssh_connect_port_hardened: 2222
+    monitoring_source_cidr: 10.0.10.5/32    # Prometheus 서버 IP
+    mysql_load_sample_data: false
+  children:
+    db_servers:
+      hosts:
+        db01.example.internal:
+        db02.example.internal:

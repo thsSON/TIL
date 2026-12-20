@@ -36,3 +36,10 @@ scrape_configs:
   - job_name: alertmanager
     static_configs:
       - targets: ["alertmanager:9093"]
+
+  # Ansible 로 구성한 서버들 (monitoring_agent 역할이 targets/<서버>.yml 을 만든다)
+  # 서버를 추가하면 Prometheus 재시작 없이 자동으로 수집 대상에 들어온다
+  - job_name: node-fleet
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets/*.yml"]
+        refresh_interval: 30s

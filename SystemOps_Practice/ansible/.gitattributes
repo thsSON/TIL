@@ -1,0 +1,2 @@
+# Linux 에서 실행·읽는 파일이므로 줄바꿈을 LF로 유지
+* text=auto eol=lf

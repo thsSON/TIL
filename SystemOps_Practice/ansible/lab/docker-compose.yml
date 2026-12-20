@@ -1,0 +1,27 @@
+# Ansible 실습용 "새 서버" (systemd 컨테이너)
+# 사용법: ./lab/lab.sh up | down | reset   (키 생성과 이미지 빌드 포함)
+#
+# - systemd 를 PID 1 로 실행하므로 privileged 가 필요하다 (Molecule 의 Docker 방식과 같음)
+#   cgroup 은 컨테이너 전용(private)으로 둔다. Docker Desktop(cgroup v2)에서는 호스트 cgroup 을 공유하는
+#   예전 방식(cgroup: host + /sys/fs/cgroup 마운트)이면 systemd 가 바로 종료된다 (직접 확인)
+# - 자체 네트워크 namespace 를 가지므로 ufw·fail2ban 이 실습 PC(WSL)와 섞이지 않는다
+# - Phase 2 모니터링 네트워크에 붙여서 Prometheus 가 이 서버의 node_exporter 를 수집할 수 있게 한다
+
+services:
+  srv-new:
+    build: .
+    image: systemops-lab/srv-new:26.04
+    container_name: srv-new
+    hostname: srv-new
+    privileged: true
+    cgroup: private
+    tmpfs: [/run, /run/lock]
+    ports:
+      - "127.0.0.1:2201:22"     # 최초 접속 (하드닝 전)
+      - "127.0.0.1:2202:2222"   # 하드닝 후 SSH 포트
+    networks: [monitoring]
+
+networks:
+  monitoring:
+    external: true
+    name: monitoring_monitoring

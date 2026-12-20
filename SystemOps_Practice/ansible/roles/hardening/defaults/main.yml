@@ -1,0 +1,10 @@
+# Phase 3 설정 파일 원본 (역할 안에 복사본을 두지 않음)
+hardening_files_dir: "{{ playbook_dir }}/../security_hardening/harden/files"
+
+hardening_ssh_port: 2222
+hardening_ssh_users: []            # sshusers 그룹에 넣을 계정 (SSH 허용)
+hardening_firewall_allow: []       # [{port, from, comment}] SSH 외에 허용할 포트
+hardening_packages: [openssh-server, ufw, fail2ban, nftables, libpam-pwquality, aide]
+
+# 하드닝 후 접속 포트는 인벤토리의 ssh_connect_port_hardened 를 쓰고, 없으면 hardening_ssh_port
+# (실습 컨테이너는 호스트 포트로 연결: initial 2201 → 22, hardened 2202 → 2222)

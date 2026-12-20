@@ -1,0 +1,67 @@
+---
+- name: node_exporter 설치
+  ansible.builtin.apt:
+    name: prometheus-node-exporter
+    state: present
+
+- name: node_exporter 실행
+  ansible.builtin.systemd_service:
+    name: prometheus-node-exporter
+    state: started
+    enabled: true
+
+- name: textfile collector 디렉토리
+  ansible.builtin.file:
+    path: "{{ monitoring_agent_textfile_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: 지표 스크립트 디렉토리
+  ansible.builtin.file:
+    path: "{{ monitoring_agent_exporter_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: 지표 스크립트 배포 (백업 상태, 서비스 점검, 보안 상태)
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ monitoring_agent_exporter_dir }}/{{ item | basename }}"
+    owner: root
+    group: root
+    mode: "0755"
+  loop: "{{ monitoring_agent_exporters }}"
+
+- name: 지표 수집 cron (1분마다, root)
+  ansible.builtin.copy:
+    dest: /etc/cron.d/monitoring-exporters
+    content: |
+      # Ansible 관리 파일 - 직접 수정하지 마세요 (ansible/roles)
+      SHELL=/bin/bash
+      PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+      # 이 서버에서 운영하는 백업 작업만 지표로 (운영하지 않는 작업은 "상태 파일 없음" 오탐이 됨)
+      * * * * * root BACKUP_TYPES="local{{ ' offsite' if backup_offsite_enabled | bool else '' }}" {{ monitoring_agent_exporter_dir }}/backup_status_exporter.sh {{ backup_root }} >/dev/null 2>&1
+      * * * * * root DB_HEALTH_DEFAULTS_FILE={{ backup_conf_dir }}/my.cnf {{ monitoring_agent_exporter_dir }}/db_health_exporter.sh >/dev/null 2>&1
+      * * * * * root SSH_PORT={{ hardening_ssh_port }} {{ monitoring_agent_exporter_dir }}/security_exporter.sh >/dev/null 2>&1
+    owner: root
+    group: root
+    mode: "0644"
+
+# ── 모니터링 서버 쪽: 이 서버를 Prometheus 수집 대상에 등록 (file_sd) ──
+- name: Prometheus 수집 대상 등록 (컨트롤러의 targets 파일)
+  ansible.builtin.copy:
+    dest: "{{ monitoring_agent_targets_dir }}/{{ inventory_hostname }}.yml"
+    content: |
+      # Ansible 관리 파일 - 직접 수정하지 마세요 (ansible/roles)
+      - targets: ["{{ monitoring_agent_scrape_address }}"]
+        labels:
+          instance: {{ inventory_hostname }}
+          role: db_server
+          managed_by: ansible
+    mode: "0644"
+  delegate_to: localhost
+  become: false
+  when: monitoring_agent_targets_dir | length > 0

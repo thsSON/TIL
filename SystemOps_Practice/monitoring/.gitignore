@@ -1,3 +1,4 @@
 .env
 mysqld-exporter/my.cnf
 alert-sink/data/
+prometheus/targets/*.yml

@@ -1,0 +1,9 @@
+# 정적 검사
+$ ansible-lint --profile production site.yml verify.yml
+Passed: 0 failure(s), 0 warning(s) in 16 files processed of 16 encountered. Profile 'production' was required, and it passed.
+
+$ yamllint .
+통과 (지적 0건)
+
+$ shellcheck (SystemOps_Practice 의 모든 *.sh, --severity=warning)
+스크립트 27개, 지적 0건

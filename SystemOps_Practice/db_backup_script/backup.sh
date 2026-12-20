@@ -461,7 +461,8 @@ main() {
     result="FAILURE"
   fi
 
-  local summary="성공 ${ok}/${#dbs[@]}, 총 $(human_bytes "$TOTAL_BYTES"), ${SECONDS}초"
+  local summary
+  summary="성공 ${ok}/${#dbs[@]}, 총 $(human_bytes "$TOTAL_BYTES"), ${SECONDS}초"
   (( failed > 0 )) && summary+=", 실패: ${failed_dbs[*]}"
 
   write_status "$result" "${#dbs[@]}" "$ok" "$failed" "${failed_dbs[*]:-}" "$TOTAL_BYTES"

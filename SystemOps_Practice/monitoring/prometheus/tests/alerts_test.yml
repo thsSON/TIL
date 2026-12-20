@@ -334,14 +334,16 @@ tests:
               summary: "SSH 인증 실패 급증: 최근 5분 50건"
               description: "fail2ban 이 차단하지 못하는 분산 공격(여러 IP)일 수 있습니다. journalctl -u ssh 로 출발지를 확인하세요."
 
-  - name: AIDE 가 변경을 탐지하면 FileIntegrityChanged
+  - name: AIDE 가 변경을 탐지하면 서버별로 FileIntegrityChanged (변경 없는 서버는 조용)
     interval: 1m
     input_series:
-      - series: 'aide_changed_entries{change="added"}'
+      - series: 'aide_changed_entries{instance="db-server",change="added"}'
         values: '0x5'
-      - series: 'aide_changed_entries{change="changed"}'
+      - series: 'aide_changed_entries{instance="db-server",change="changed"}'
         values: '0 0 2 2 2 2'
-      - series: 'aide_changed_entries{change="removed"}'
+      - series: 'aide_changed_entries{instance="db-server",change="removed"}'
+        values: '0x5'
+      - series: 'aide_changed_entries{instance="srv-new",change="changed"}'
         values: '0x5'
     alert_rule_test:
       - eval_time: 1m
@@ -350,9 +352,9 @@ tests:
       - eval_time: 3m
         alertname: FileIntegrityChanged
         exp_alerts:
-          - exp_labels: {severity: warning}
+          - exp_labels: {severity: warning, instance: db-server}
             exp_annotations:
-              summary: "중요 파일 변경 탐지 (AIDE): 2건"
+              summary: "중요 파일 변경 탐지 (AIDE): db-server 2건"
               description: "승인된 변경(패치·설정 변경)인지 확인하세요. 승인된 변경이면 기준 DB 를 갱신하고, 아니면 침해 사고로 대응합니다. 로그: /var/log/aide/"
 
   - name: 보안 점검 취약 항목이 있으면 SecurityAuditVulnerable, 8일 넘게 점검이 없으면 SecurityAuditStale

@@ -1,0 +1,12 @@
+common_timezone: Asia/Seoul
+common_packages:
+  - cron
+  - rsyslog
+  - logrotate
+  - curl
+  - gzip
+  - openssl
+  - unattended-upgrades
+  - python3-apt
+# 보안 업데이트 포함 전체 업그레이드 (최초 구성 시)
+common_upgrade: true

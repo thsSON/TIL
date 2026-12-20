@@ -1,0 +1,26 @@
+# ── 접속 ──────────────────────────────────────────────────────────────
+ansible_user: ops
+ansible_ssh_private_key_file: ~/.ssh/ansible_lab_ed25519
+
+# 실습 서버는 컨테이너라 SSH 포트를 호스트 포트로 연결해 둔다.
+#   하드닝 전: 127.0.0.1:2201 → 서버 22    하드닝 후: 127.0.0.1:2202 → 서버 2222
+# (운영 서버라면 둘 다 서버의 실제 포트: 22 / 2222)
+ssh_connect_port_initial: 2201
+ssh_connect_port_hardened: 2202
+
+# ── 하드닝 ────────────────────────────────────────────────────────────
+hardening_ssh_port: 2222
+hardening_ssh_users: [ops]
+# 방화벽: SSH 외에 허용할 포트 (모니터링 서버에서만 node_exporter 수집 허용)
+hardening_firewall_allow:
+  - { port: 9100, from: "{{ monitoring_source_cidr }}", comment: "node_exporter (Prometheus)" }
+
+# ── 모니터링 연동 ─────────────────────────────────────────────────────
+# Prometheus 가 있는 Docker 네트워크 (docker network inspect monitoring_monitoring)
+monitoring_source_cidr: 172.19.0.0/16
+# 수집 대상 파일을 쓸 위치 (Phase 2 Prometheus 가 file_sd 로 읽음)
+monitoring_agent_targets_dir: "{{ playbook_dir }}/../monitoring/prometheus/targets"
+
+# ── MySQL / 백업 ──────────────────────────────────────────────────────
+mysql_load_sample_data: true     # 실습용 샘플 DB(shop, hr)
+backup_offsite_enabled: false    # 원격 백업(restic)은 저장소 계정 준비 후 사용

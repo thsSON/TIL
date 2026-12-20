@@ -1,0 +1,8 @@
+# ansible-lint 설정
+skip_list:
+  # 작업 이름이 node_exporter, sudo 처럼 원래 소문자인 고유명사로 시작하는 경우가 많아 제외
+  # (한글 이름에는 대소문자 구분이 없음)
+  - name[casing]
+exclude_paths:
+  - lab/
+  - credentials/

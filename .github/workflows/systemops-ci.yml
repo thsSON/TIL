@@ -1,0 +1,55 @@
+# SystemOps Practice 정적 검사 (push / PR 때 자동 실행)
+#   - Ansible: ansible-lint(production 프로필), yamllint, 문법 검사
+#   - 셸 스크립트: shellcheck
+#   - Prometheus: 설정 검사 + 알림 규칙 단위 테스트(promtool)
+# 실제 서버 구성·장애 테스트는 실습 환경에서 tests/*.sh 로 실행한다 (CI 에서는 systemd·Docker 권한이 필요해 제외)
+name: systemops-ci
+
+on:
+  push:
+    paths: ["SystemOps_Practice/**", ".github/workflows/systemops-ci.yml"]
+  pull_request:
+    paths: ["SystemOps_Practice/**"]
+
+jobs:
+  ansible:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: SystemOps_Practice/ansible
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 도구 설치
+        run: pip install ansible-core ansible-lint yamllint && ansible-galaxy collection install -r requirements.yml
+      - name: yamllint
+        run: yamllint .
+      - name: 문법 검사
+        run: ANSIBLE_CONFIG=$PWD/ansible.cfg ansible-playbook site.yml verify.yml --syntax-check
+      - name: ansible-lint (production 프로필)
+        run: ANSIBLE_CONFIG=$PWD/ansible.cfg ansible-lint --profile production site.yml verify.yml
+
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: |
+          find SystemOps_Practice -name '*.sh' -not -path '*/evidence/*' -print0 \
+            | xargs -0 shellcheck --severity=warning --exclude=SC1090,SC1091
+
+  prometheus:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: SystemOps_Practice/monitoring
+    steps:
+      - uses: actions/checkout@v4
+      - name: 설정 검사
+        run: docker run --rm -v "$PWD/prometheus:/etc/prometheus:ro" --entrypoint promtool prom/prometheus:v3.17.0 check config /etc/prometheus/prometheus.yml
+      - name: 알림 규칙 단위 테스트
+        run: docker run --rm -v "$PWD/prometheus:/etc/prometheus:ro" --entrypoint promtool prom/prometheus:v3.17.0 test rules /etc/prometheus/tests/alerts_test.yml
+      - name: Alertmanager 설정 검사
+        run: docker run --rm -v "$PWD/alertmanager:/etc/alertmanager:ro" --entrypoint amtool prom/alertmanager:v0.35.1 check-config /etc/alertmanager/alertmanager.yml

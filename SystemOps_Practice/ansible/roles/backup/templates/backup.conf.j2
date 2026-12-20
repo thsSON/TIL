@@ -1,0 +1,17 @@
+# {{ ansible_managed }}
+# backup.sh / restore.sh 설정 (원본 예시: db_backup_script/backup.conf.example)
+BACKUP_ROOT="{{ backup_root }}"
+MYSQL_DEFAULTS_FILE="{{ backup_conf_dir }}/my.cnf"
+RESTORE_DEFAULTS_FILE="{{ backup_conf_dir }}/restore.cnf"
+DATABASES="all"
+EXCLUDE_DATABASES="information_schema performance_schema sys mysql"
+MYSQLDUMP_OPTS="--single-transaction --quick --routines --triggers --events --hex-blob --no-tablespaces"
+RETENTION_DAILY={{ backup_retention_daily }}
+RETENTION_WEEKLY={{ backup_retention_weekly }}
+RETENTION_MONTHLY={{ backup_retention_monthly }}
+WEEKLY_DAY=7
+MONTHLY_DAY=1
+MIN_FREE_MB=1024
+MIN_BACKUP_BYTES=100
+SLACK_WEBHOOK_URL="{{ backup_slack_webhook_url }}"
+NOTIFY_ON_SUCCESS="false"

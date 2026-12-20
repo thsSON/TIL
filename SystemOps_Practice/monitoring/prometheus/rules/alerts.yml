@@ -192,11 +192,12 @@ groups:
           description: "fail2ban 이 차단하지 못하는 분산 공격(여러 IP)일 수 있습니다. journalctl -u ssh 로 출발지를 확인하세요."
 
       - alert: FileIntegrityChanged
-        expr: sum(aide_changed_entries) > 0
+        # 서버별로 합산한다. 처음에 sum() 으로 전체를 합쳐서 서버가 2대가 되자 어느 서버인지 알 수 없었음
+        expr: sum by (instance) (aide_changed_entries) > 0
         labels:
           severity: warning
         annotations:
-          summary: "중요 파일 변경 탐지 (AIDE): {{ $value | printf \"%.0f\" }}건"
+          summary: "중요 파일 변경 탐지 (AIDE): {{ $labels.instance }} {{ $value | printf \"%.0f\" }}건"
           description: "승인된 변경(패치·설정 변경)인지 확인하세요. 승인된 변경이면 기준 DB 를 갱신하고, 아니면 침해 사고로 대응합니다. 로그: /var/log/aide/"
 
       - alert: FileIntegrityCheckStale

@@ -1,0 +1,10 @@
+monitoring_agent_textfile_dir: /var/lib/prometheus/node-exporter
+monitoring_agent_exporter_dir: /opt/monitoring-exporters
+# Phase 2·3 원본 스크립트 (복사본을 두지 않음)
+monitoring_agent_exporters:
+  - "{{ playbook_dir }}/../monitoring/exporters/backup_status_exporter.sh"
+  - "{{ playbook_dir }}/../monitoring/exporters/db_health_exporter.sh"
+  - "{{ playbook_dir }}/../security_hardening/exporters/security_exporter.sh"
+# Prometheus 가 수집할 주소 (실습: 같은 Docker 네트워크의 컨테이너 이름)
+monitoring_agent_scrape_address: "{{ inventory_hostname }}:9100"
+monitoring_agent_targets_dir: ""            # 비우면 수집 대상 등록 생략

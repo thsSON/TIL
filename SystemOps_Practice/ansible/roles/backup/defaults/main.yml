@@ -1,0 +1,18 @@
+# Phase 1 스크립트 원본 위치 (역할 안에 복사본을 두지 않고 검증된 원본을 그대로 배포)
+backup_source_dir: "{{ playbook_dir }}/../db_backup_script"
+backup_scripts: [backup.sh, restore.sh, offsite.sh]
+
+backup_user: mysqlbackup
+backup_install_dir: /opt/mysql-backup
+backup_conf_dir: /etc/mysql-backup
+backup_root: /var/backups/mysql
+
+backup_retention_daily: 7
+backup_retention_weekly: 4
+backup_retention_monthly: 3
+backup_cron_hour: 2
+backup_cron_minute: 0
+backup_slack_webhook_url: ""          # 운영: ansible-vault 로 암호화한 값
+
+backup_offsite_enabled: false
+backup_offsite_repository: ""          # 예: rest:http://backup01:8000/db01/

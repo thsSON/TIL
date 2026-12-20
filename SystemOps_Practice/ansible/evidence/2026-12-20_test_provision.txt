@@ -1,0 +1,14 @@
+# tests/test_provision.sh
+# ansible [core 2.20.1] / 대상: Ubuntu 26.04.1 systemd 컨테이너
+
+[1] 새 서버 생성 (lab.sh reset)
+  ✅ srv-new 생성 (systemd, SSH, ops 계정만 있는 상태)
+[2] site.yml 1차 실행 (처음부터 구성)
+  ✅ 구성 완료 153초: srv-new                    : ok=71   changed=55   unreachable=0    failed=0    skipped=3    rescued=0    ignored=0   
+[3] site.yml 2차 실행 (멱등성: 바뀐 작업 0 이어야 함)
+  ✅ 멱등성 확인 39초: srv-new                    : ok=63   changed=0    unreachable=0    failed=0    skipped=6    rescued=0    ignored=0   
+[4] verify.yml (실제 동작 검증)
+  ✅ 검증 통과: srv-new                    : ok=20   changed=2    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+
+결과: 통과 4 / 실패 0  (1차 구성 153초, 2차 39초)  로그: /tmp/ansible_runs
+새 서버 추가 후 Prometheus firing/pending 알림: 0건

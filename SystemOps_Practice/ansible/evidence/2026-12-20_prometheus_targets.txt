@@ -1,0 +1,6 @@
+# Prometheus 수집 대상 (srv-new 는 file_sd 로 자동 등록)
+alertmanager  alertmanager:9093 http://alertmanager:9093/metrics              up
+mysql         db-server    http://mysqld-exporter:9104/metrics           up
+node          db-server    http://host.docker.internal:9100/metrics      up
+node-fleet    srv-new      http://srv-new:9100/metrics                   up
+prometheus    localhost:9090 http://localhost:9090/metrics                 up

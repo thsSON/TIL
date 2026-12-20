@@ -12,10 +12,15 @@
 #
 # 읽는 파일 (모두 같은 키 형식):
 #   backup_status (local) / offsite_status (offsite) / restore_status (restore_test)
+#
+# 환경 변수 BACKUP_TYPES: 이 서버에서 실제로 운영하는 작업 (기본: 셋 다)
+#   예) 원격 백업·복원 테스트가 없는 서버: BACKUP_TYPES="local"
+#   운영하지 않는 작업까지 "상태 파일 없음"으로 보고하면 BackupStatusMissing 오탐이 생긴다 (새 서버 추가 때 발견)
 
 set -euo pipefail
 
 BACKUP_ROOT="${1:-/var/backups/mysql}"
+BACKUP_TYPES="${BACKUP_TYPES:-local offsite restore_test}"
 OUT="${2:-/var/lib/prometheus/node-exporter/backup.prom}"
 
 declare -A FILES=(
@@ -42,7 +47,8 @@ trap 'rm -f -- "$TMP"' EXIT
   echo "# HELP backup_duration_seconds 마지막 실행 소요 시간"
   echo "# TYPE backup_duration_seconds gauge"
 
-  for type in local offsite restore_test; do
+  for type in $BACKUP_TYPES; do
+    [[ -n "${FILES[$type]:-}" ]] || continue
     f="${FILES[$type]}"
     if [[ ! -r "$f" ]]; then
       echo "backup_status_file_present{type=\"$type\"} 0"
@@ -57,7 +63,7 @@ trap 'rm -f -- "$TMP"' EXIT
     echo "backup_duration_seconds{type=\"$type\"} $(num "$(get duration_seconds "$f")")"
   done
 
-  if [[ -r "${FILES[local]}" ]]; then
+  if [[ " $BACKUP_TYPES " == *" local "* && -r "${FILES[local]}" ]]; then
     echo "# HELP backup_local_size_bytes 마지막 로컬 백업의 전체 크기"
     echo "# TYPE backup_local_size_bytes gauge"
     echo "backup_local_size_bytes $(num "$(get total_bytes "${FILES[local]}")")"

@@ -1,0 +1,42 @@
+---
+- name: 패키지 목록 갱신
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: 기본 패키지 설치
+  ansible.builtin.apt:
+    name: "{{ common_packages }}"
+    state: present
+
+- name: 패키지 업그레이드 (보안 패치 포함, KISA U-42)
+  ansible.builtin.apt:
+    upgrade: safe
+  when: common_upgrade | bool
+
+- name: 시간대 설정
+  community.general.timezone:
+    name: "{{ common_timezone }}"
+
+- name: 기본 서비스 실행
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop: [cron, rsyslog]
+
+- name: 보안 업데이트 자동 적용 (unattended-upgrades)
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: unattended-upgrades 서비스
+  ansible.builtin.systemd_service:
+    name: unattended-upgrades
+    state: started
+    enabled: true

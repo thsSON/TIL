@@ -1,0 +1,12 @@
+mysql_packages: [mysql-server, mysql-client, python3-pymysql]
+mysql_socket: /run/mysqld/mysqld.sock
+mysql_bind_address: 127.0.0.1          # 외부에서 DB 에 직접 접속하지 못하게
+mysql_load_sample_data: false
+mysql_sample_sql: "{{ playbook_dir }}/../db_backup_script/sql/init/01_sample_data.sql"
+
+# 백업 전용 계정 (읽기 권한만, Phase 1 과 같은 권한)
+mysql_backup_user: backup
+# 서버마다 무작위 비밀번호를 만들어 컨트롤러의 credentials/ 에 저장 (git 제외). 운영에서는 ansible-vault 사용
+mysql_backup_password: >-
+  {{ lookup('ansible.builtin.password', playbook_dir ~ '/credentials/' ~ inventory_hostname ~ '/mysql_backup',
+            length=24, chars=['ascii_letters', 'digits']) }}

@@ -1,0 +1,17 @@
+# AIDE 변경 승인 시연 (-e security_audit_aide_accept_changes=true)
+
+ok: [srv-new]
+
+TASK [security_audit : 변경된 파일 (승인 전 반드시 확인)] **********************
+Sunday 20 December 2026  18:56:35 +0900 (0:00:00.372)       0:00:36.868 ******* 
+ok: [srv-new] => 
+    security_audit_aide_changes.stdout_lines:
+    - 'f > ... mci.H      : /etc/cron.d/monitoring-exporters'
+
+TASK [security_audit : 승인된 변경 반영 (-e security_audit_aide_accept_changes=true)] ***
+Sunday 20 December 2026  18:56:35 +0900 (0:00:00.026)       0:00:36.894 ******* 
+changed: [srv-new]
+
+TASK [security_audit : AIDE 점검 (지표 갱신)] **********************************
+Sunday 20 December 2026  18:56:35 +0900 (0:00:00.347)       0:00:37.242 ******* 
+ok: [srv-new]

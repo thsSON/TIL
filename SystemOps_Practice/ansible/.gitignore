@@ -1,0 +1,5 @@
+# 실습용 SSH 키와 실행 결과
+lab/keys/
+*.retry
+.ansible/
+credentials/

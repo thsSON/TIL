@@ -1,0 +1,99 @@
+---
+- name: 점검 스크립트 디렉토리
+  ansible.builtin.file:
+    path: "{{ security_audit_install_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: 점검 스크립트 배포 (Phase 3 원본)
+  ansible.builtin.copy:
+    src: "{{ security_audit_source_dir }}/{{ item.name }}"
+    dest: "{{ security_audit_install_dir }}/{{ item.name }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { name: kisa_audit.sh, mode: "0755" }
+    - { name: report.py, mode: "0644" }
+    - { name: exceptions.conf, mode: "0644" }
+
+- name: 주간 점검 cron (월요일 05:00)
+  ansible.builtin.copy:
+    dest: /etc/cron.d/security-audit
+    content: |
+      # Ansible 관리 파일 - 직접 수정하지 마세요 (ansible/roles)
+      SHELL=/bin/bash
+      PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+      0 5 * * 1 root {{ security_audit_install_dir }}/kisa_audit.sh >/dev/null 2>&1
+    owner: root
+    group: root
+    mode: "0644"
+
+# ── AIDE 기준 DB (모든 구성이 끝난 뒤에 만든다) ─────────────────────────
+- name: AIDE 기준 DB 존재 여부
+  ansible.builtin.stat:
+    path: /var/lib/aide/aide.db
+  register: security_audit_aide_db
+
+- name: 새 서버 → AIDE 기준 DB 생성
+  ansible.builtin.shell: |
+    aide --config=/etc/aide/aide-hardening.conf --init >/dev/null 2>&1 || true
+    mv -f /var/lib/aide/aide.db.new /var/lib/aide/aide.db
+  when: not security_audit_aide_db.stat.exists
+  changed_when: true
+
+- name: 기존 서버 → 기준 DB 대비 변경 확인
+  # AIDE 종료 코드: 0 변경 없음 / 1~7 추가·삭제·변경 있음(정상 동작) / 14 이상 오류 → 오류일 때만 실패
+  ansible.builtin.shell: |
+    out="$(aide --config=/etc/aide/aide-hardening.conf --check 2>&1)"; rc=$?
+    grep -E '^[fdlbcps][^:]*: /' <<< "$out" || true
+    exit $(( rc >= 14 ? rc : 0 ))
+  args:
+    executable: /bin/bash
+  register: security_audit_aide_changes
+  when: security_audit_aide_db.stat.exists
+  changed_when: false
+
+- name: 변경된 파일 (승인 전 반드시 확인)
+  ansible.builtin.debug:
+    var: security_audit_aide_changes.stdout_lines
+  when: security_audit_aide_db.stat.exists and security_audit_aide_changes.stdout | length > 0
+
+- name: 승인된 변경 반영 (-e security_audit_aide_accept_changes=true)
+  ansible.builtin.shell: |
+    aide --config=/etc/aide/aide-hardening.conf --update >/dev/null 2>&1 || true
+    mv -f /var/lib/aide/aide.db.new /var/lib/aide/aide.db
+    printf '%s\t%s\t%s\n' "$(date '+%F %T')" ansible "playbook 승인 반영" >> /var/log/aide/accepted_changes.log
+  when: security_audit_aide_db.stat.exists and security_audit_aide_changes.stdout | length > 0 and security_audit_aide_accept_changes | bool
+  changed_when: true
+
+- name: AIDE 점검 (지표 갱신)
+  ansible.builtin.command: /usr/local/sbin/aide_check.sh
+  register: security_audit_aide_check
+  changed_when: false
+  failed_when: security_audit_aide_check.rc > 1
+
+# ── 정책 준수 점검 ──────────────────────────────────────────────────────
+- name: 보안 취약점 점검 실행
+  ansible.builtin.command: "{{ security_audit_install_dir }}/kisa_audit.sh"
+  register: security_audit_run
+  changed_when: false
+  failed_when: security_audit_run.rc > 1
+
+- name: 취약 항목 목록
+  ansible.builtin.command: awk -F'\t' 'NR > 1 && $4 == "취약" {print $1" "$3" | "$5}' /var/log/security_audit/latest/result.final.tsv
+  register: security_audit_vulnerable
+  changed_when: false
+
+- name: 점검 요약
+  ansible.builtin.debug:
+    msg: "{{ security_audit_run.stdout_lines | select('search', '^(전체|양호율|리포트)') | list }}"
+
+- name: 정책 준수 확인 (취약 0건이어야 통과)
+  ansible.builtin.assert:
+    that: security_audit_vulnerable.stdout_lines | length == 0
+    fail_msg: "취약 항목 {{ security_audit_vulnerable.stdout_lines | length }}건: {{ security_audit_vulnerable.stdout_lines }}"
+    success_msg: "보안 점검 취약 0건"
+  when: security_audit_enforce | bool

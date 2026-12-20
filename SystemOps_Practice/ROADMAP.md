@@ -176,9 +176,18 @@
 ### Phase 4. 인프라 자동화 (1~2주)
 📁 `ansible/`
 
-- [ ] Ansible 인벤토리 및 롤 구성 (common, mysql, backup, monitoring, hardening)
-- [ ] Phase 1~3 구성을 플레이북으로 재현 (새 환경에 한 번에 구축되는지 확인)
-- [ ] GitHub Actions로 플레이북 문법 검사(ansible-lint) 자동화
+- [x] Ansible 인벤토리 및 역할 6개 (common, mysql, backup, monitoring_agent, hardening, security_audit)
+  - Phase 1~3 스크립트·설정 파일은 복사하지 않고 원본을 배포 (한 곳만 고치면 양쪽 반영)
+- [x] Phase 1~3 구성을 플레이북으로 재현: 새 서버(systemd 컨테이너)를 처음부터 구성 **약 2분 30초**
+- [x] 멱등성: 2차 실행 `changed=0`
+- [x] 정책 준수 관문: 구성 후 보안 점검에서 취약 1건이라도 있으면 플레이북 실패
+- [x] 모니터링 자동 등록: Prometheus file_sd (서버 추가 시 재시작 없이 수집)
+- [x] 검증 플레이북 `verify.yml`: SSH·서비스·방화벽·백업·복구·모니터링·보안 점검
+- [x] 재현성 테스트 `tests/test_provision.sh` (새로 만들기 → 구성 → 재실행 → 검증)
+- [x] 정적 검사: ansible-lint `production` 프로필, yamllint, shellcheck(전체 스크립트 0건), promtool
+- [x] GitHub Actions 워크플로 (`.github/workflows/systemops-ci.yml`) — 원격 저장소 연결 후 동작
+- [x] 면접 예상 질문 `ansible/INTERVIEW.md`
+- [ ] **본인:** `INTERVIEW.md` 읽고 본인 말로 설명할 수 있는지 확인
 
 ---
 
@@ -258,7 +267,7 @@ SystemOps_Practice/
 | 1 | 백업 시스템 | 핵심 | 🟢 구현 완료 (복구 훈련은 Phase 2로 이동, 면접 질문 확인 남음) | 2026-12-20 | 2026-12-20 |
 | 2 | 모니터링 + 통합 장애 훈련 | 핵심 | 🟢 구현 완료 (**본인 통합 장애 훈련·면접 질문 확인 남음**) | 2026-12-20 | 2026-12-20 |
 | 3 | 보안 운영 | 핵심 | 🟢 구현 완료 (면접 질문 확인 남음, Wazuh 선택) | 2026-12-20 | 2026-12-20 |
-| 4 | 인프라 자동화 | 핵심 | ⚪ 대기 | | |
+| 4 | 인프라 자동화 | 핵심 | 🟢 구현 완료 (면접 질문 확인 남음) | 2026-12-20 | 2026-12-20 |
 | – | 메일 | 선택 | ⚪ 대기 | | |
 | – | 네트워크 | 선택 | ⚪ 대기 | | |
 | – | AD & VDI | 선택 | ⚪ 대기 | | |

@@ -125,7 +125,7 @@ set_kv() {  # set_kv 파일 키 값
   [[ "$cur" == "$v" ]] && { log SKIP "$f $k=$v"; return 0; }
   if (( DRY )); then log DRY "$f $k: ${cur:-없음} → $v"; return 0; fi
   backup "$f"
-  if grep -qE "^[[:space:]]*$k[[:space:]]" "$f"; then sed -i -E "s|^[[:space:]]*$k[[:space:]].*|$k\t$v|" "$f"
+  if grep -qE "^[[:space:]]*${k}[[:space:]]" "$f"; then sed -i -E "s|^[[:space:]]*${k}[[:space:]].*|${k}\t${v}|" "$f"
   else printf '%s\t%s\n' "$k" "$v" >> "$f"; fi
   log DONE "$f $k: ${cur:-없음} → $v"
 }
@@ -161,12 +161,13 @@ put_file /etc/security/pwquality.conf.d/90-hardening.conf 644 < "$FILES/pwqualit
 put_file /etc/security/faillock.conf 644 < "$FILES/faillock.conf"
 put_file /usr/share/pam-configs/faillock 644 < "$FILES/pam-configs/faillock"
 put_file /usr/share/pam-configs/faillock_notify 644 < "$FILES/pam-configs/faillock_notify"
-if (( DRY )); then log DRY "pam-auth-update --enable faillock faillock_notify"
-elif ! grep -q pam_faillock /etc/pam.d/common-auth; then
+if grep -q pam_faillock /etc/pam.d/common-auth; then log SKIP "pam_faillock 이미 적용"
+elif (( DRY )); then log DRY "pam-auth-update --enable faillock faillock_notify"
+else
   backup /etc/pam.d/common-auth
   pam-auth-update --package --enable faillock faillock_notify
   log DONE "common-auth: $(grep -cE 'pam_faillock' /etc/pam.d/common-auth)줄의 pam_faillock 적용"
-else log SKIP "pam_faillock 이미 적용"; fi
+fi
 
 step "su 명령 제한 (sudo 그룹만)"
 if grep -qE '^[[:space:]]*auth[[:space:]]+required[[:space:]]+pam_wheel\.so' /etc/pam.d/su; then log SKIP "pam_wheel 이미 적용"

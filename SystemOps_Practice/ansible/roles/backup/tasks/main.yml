@@ -1,0 +1,87 @@
+---
+- name: 백업 실행 계정 (로그인 불가 시스템 계정)
+  ansible.builtin.user:
+    name: "{{ backup_user }}"
+    system: true
+    shell: /usr/sbin/nologin
+    home: "/var/lib/{{ backup_user }}"
+    create_home: true
+
+- name: 디렉토리
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.owner }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ backup_install_dir }}", owner: root, mode: "0755" }
+    - { path: "{{ backup_conf_dir }}", owner: root, mode: "0755" }
+    - { path: "{{ backup_root }}", owner: "{{ backup_user }}", mode: "0700" }
+    - { path: "{{ backup_root }}/logs", owner: "{{ backup_user }}", mode: "0700" }
+
+- name: 백업 스크립트 배포 (Phase 1 원본)
+  ansible.builtin.copy:
+    src: "{{ backup_source_dir }}/{{ item }}"
+    dest: "{{ backup_install_dir }}/{{ item }}"
+    owner: root
+    group: root
+    mode: "0755"
+  loop: "{{ backup_scripts }}"
+
+- name: 백업 설정 (bash 가 source 하는 파일이라 root 만 수정 가능)
+  ansible.builtin.template:
+    src: backup.conf.j2
+    dest: "{{ backup_conf_dir }}/backup.conf"
+    owner: root
+    group: "{{ backup_user }}"
+    mode: "0640"
+
+- name: 백업 계정 접속 정보 (비밀번호를 스크립트·명령줄에 쓰지 않음)
+  ansible.builtin.copy:
+    dest: "{{ backup_conf_dir }}/my.cnf"
+    content: |
+      # Ansible 관리 파일 - 직접 수정하지 마세요 (ansible/roles)
+      [client]
+      user={{ mysql_backup_user }}
+      password={{ mysql_backup_password }}
+      socket={{ mysql_socket }}
+    owner: "{{ backup_user }}"
+    group: "{{ backup_user }}"
+    mode: "0600"
+  no_log: "{{ not (show_secrets | default(false) | bool) }}"   # 디버깅: -e show_secrets=true
+
+- name: 복구용 접속 정보 (root 의 auth_socket 인증, 비밀번호 없음 → root 로 실행할 때만 동작)
+  ansible.builtin.copy:
+    dest: "{{ backup_conf_dir }}/restore.cnf"
+    content: |
+      # Ansible 관리 파일 - 직접 수정하지 마세요 (ansible/roles)
+      [client]
+      user=root
+      socket={{ mysql_socket }}
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: 백업 cron (매일 1회, 백업 전용 계정)
+  ansible.builtin.copy:
+    dest: /etc/cron.d/mysql-backup
+    content: |
+      # Ansible 관리 파일 - 직접 수정하지 마세요 (ansible/roles)
+      SHELL=/bin/bash
+      PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+      BACKUP_CONF={{ backup_conf_dir }}/backup.conf
+      {{ backup_cron_minute }} {{ backup_cron_hour }} * * * {{ backup_user }} {{ backup_install_dir }}/backup.sh >> {{ backup_root }}/logs/cron.log 2>&1
+      {% if backup_offsite_enabled %}
+      {{ backup_cron_minute + 15 }} {{ backup_cron_hour }} * * * {{ backup_user }} {{ backup_install_dir }}/offsite.sh >> {{ backup_root }}/logs/cron.log 2>&1
+      {% endif %}
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: 최초 백업 실행 (상태 파일이 없을 때 = 새 서버)
+  ansible.builtin.command:
+    cmd: "{{ backup_install_dir }}/backup.sh -c {{ backup_conf_dir }}/backup.conf"
+    creates: "{{ backup_root }}/backup_status"
+  become: true
+  become_user: "{{ backup_user }}"

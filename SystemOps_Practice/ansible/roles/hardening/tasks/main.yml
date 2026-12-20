@@ -1,0 +1,201 @@
+---
+# Phase 3 harden.sh 를 Ansible 로 옮긴 것. 판정 기준은 security_hardening/audit/kisa_audit.sh
+- name: 보안 패키지
+  ansible.builtin.apt:
+    name: "{{ hardening_packages }}"
+    state: present
+
+# ── SSH (KISA U-01, U-68, EX-01~03) ──────────────────────────────────────
+- name: SSH 허용 그룹
+  ansible.builtin.group:
+    name: sshusers
+    system: true
+
+- name: SSH 허용 계정을 sshusers 에 추가
+  ansible.builtin.user:
+    name: "{{ item }}"
+    groups: sshusers
+    append: true
+  loop: "{{ hardening_ssh_users }}"
+
+- name: 로그인 경고 배너
+  ansible.builtin.copy:
+    src: "{{ hardening_files_dir }}/issue.net"
+    dest: /etc/issue.net
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: SSH 하드닝 설정 (문법 검사 통과 시에만 적용)
+  ansible.builtin.copy:
+    content: "{{ lookup('ansible.builtin.file', hardening_files_dir ~ '/sshd_hardening.conf') | replace('@SSH_PORT@', hardening_ssh_port | string) }}\n"
+    dest: /etc/ssh/sshd_config.d/00-hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: restart ssh
+
+# ── 계정·패스워드 (U-02, U-03, U-45~48, U-54, U-56) ─────────────────────
+# 새 서버에는 없는 drop-in 디렉토리 (copy 모듈은 상위 디렉토리를 만들지 않는다)
+- name: 설정 디렉토리
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: [/etc/security/pwquality.conf.d, /etc/audit/rules.d]
+
+- name: 패스워드 복잡성 / 계정 잠금 / PAM 프로필
+  ansible.builtin.copy:
+    src: "{{ hardening_files_dir }}/{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - { src: pwquality.conf, dest: /etc/security/pwquality.conf.d/90-hardening.conf }
+    - { src: faillock.conf, dest: /etc/security/faillock.conf }
+    - { src: pam-configs/faillock, dest: /usr/share/pam-configs/faillock }
+    - { src: pam-configs/faillock_notify, dest: /usr/share/pam-configs/faillock_notify }
+    - { src: profile-hardening.sh, dest: /etc/profile.d/99-hardening.sh }
+
+- name: pam_faillock 적용 여부
+  ansible.builtin.command: grep -q pam_faillock /etc/pam.d/common-auth
+  register: hardening_faillock_applied
+  changed_when: false
+  failed_when: hardening_faillock_applied.rc > 1
+
+- name: pam_faillock 적용 (pam-auth-update)
+  ansible.builtin.command: pam-auth-update --package --enable faillock faillock_notify
+  when: hardening_faillock_applied.rc != 0
+  changed_when: true
+
+- name: su 명령은 sudo 그룹만 (pam_wheel)
+  ansible.builtin.lineinfile:
+    path: /etc/pam.d/su
+    regexp: '^#?\s*auth\s+required\s+pam_wheel\.so\s*$|^auth\s+required\s+pam_wheel\.so use_uid group=sudo$'
+    line: "auth       required   pam_wheel.so use_uid group=sudo"
+
+- name: 패스워드 사용 기간 / UMASK (login.defs)
+  ansible.builtin.lineinfile:
+    path: /etc/login.defs
+    regexp: '^\s*{{ item.key }}\s'
+    line: "{{ item.key }}\t{{ item.value }}"
+  loop: "{{ {'PASS_MAX_DAYS': 90, 'PASS_MIN_DAYS': 1, 'PASS_WARN_AGE': 7, 'UMASK': '022'} | dict2items }}"
+
+# ── 파일 권한 (U-08, U-11, U-22) ────────────────────────────────────────
+- name: 중요 파일 권한
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    owner: root
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: /etc/shadow, group: shadow, mode: "0400" }
+    - { path: /etc/gshadow, group: shadow, mode: "0400" }
+    - { path: /etc/rsyslog.conf, group: root, mode: "0640" }
+    - { path: /etc/crontab, group: root, mode: "0640" }
+
+# ── 방화벽 (U-18) ───────────────────────────────────────────────────────
+- name: 방화벽 기본 정책 (들어오는 연결 차단)
+  community.general.ufw:
+    default: "{{ item.policy }}"
+    direction: "{{ item.direction }}"
+  loop:
+    - { direction: incoming, policy: deny }
+    - { direction: outgoing, policy: allow }
+
+- name: SSH 허용 (연결 속도 제한)
+  community.general.ufw:
+    rule: limit
+    port: "{{ hardening_ssh_port | string }}"
+    proto: tcp
+    comment: SSH
+
+- name: 추가 허용 규칙 (출발지 제한)
+  community.general.ufw:
+    rule: allow
+    port: "{{ item.port | string }}"
+    proto: tcp
+    from_ip: "{{ item.from }}"
+    comment: "{{ item.comment | default(omit) }}"
+  loop: "{{ hardening_firewall_allow }}"
+
+- name: 방화벽 활성화
+  community.general.ufw:
+    state: enabled
+    logging: "low"
+
+# ── fail2ban (EX-04) ────────────────────────────────────────────────────
+- name: fail2ban sshd jail
+  ansible.builtin.copy:
+    content: "{{ lookup('ansible.builtin.file', hardening_files_dir ~ '/fail2ban-sshd.local') | replace('@SSH_PORT@', hardening_ssh_port | string) }}\n"
+    dest: /etc/fail2ban/jail.d/90-hardening.local
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart fail2ban
+
+- name: fail2ban 실행
+  ansible.builtin.systemd_service:
+    name: fail2ban
+    state: started
+    enabled: true
+
+# ── 기록·무결성 (EX-06, EX-07) ─────────────────────────────────────────
+- name: sudo 사용 기록 분리 (sudo-rs 대응, rsyslog) + 로그 순환
+  ansible.builtin.copy:
+    src: "{{ hardening_files_dir }}/{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - { src: rsyslog-sudo.conf, dest: /etc/rsyslog.d/30-sudo.conf }
+    - { src: logrotate-sudo, dest: /etc/logrotate.d/sudo-log }
+  notify: Restart rsyslog
+
+- name: AIDE 설정·점검 스크립트·cron
+  ansible.builtin.copy:
+    src: "{{ hardening_files_dir }}/{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { src: aide-hardening.conf, dest: /etc/aide/aide-hardening.conf, mode: "0644" }
+    - { src: aide_check.sh, dest: /usr/local/sbin/aide_check.sh, mode: "0755" }
+    - { src: aide-check.cron, dest: /etc/cron.d/aide-check, mode: "0644" }
+
+- name: 배포판 기본 AIDE 점검(전체 파일시스템) 끄기
+  ansible.builtin.systemd_service:
+    name: dailyaidecheck.timer
+    state: stopped
+    enabled: false
+  failed_when: false
+
+- name: auditd 규칙 (실제 서버용, 컨테이너·WSL 에서는 커널 감사 불가)
+  ansible.builtin.copy:
+    src: "{{ hardening_files_dir }}/audit-hardening.rules"
+    dest: /etc/audit/rules.d/90-hardening.rules
+    owner: root
+    group: root
+    mode: "0640"
+
+# ── SSH 포트 전환: 핸들러로 SSH 를 재시작한 뒤, 이후 작업은 새 포트로 접속 ──────
+- name: 지금 핸들러 실행 (SSH·fail2ban·rsyslog 재시작)
+  ansible.builtin.meta: flush_handlers
+
+# ansible_port 는 Ansible 이 접속에 쓰는 예약 변수라 역할 접두사를 붙일 수 없다
+- name: 이후 접속은 하드닝된 SSH 포트로
+  ansible.builtin.set_fact:  # noqa: var-naming[no-role-prefix]
+    ansible_port: "{{ ssh_connect_port_hardened | default(hardening_ssh_port) }}"
+
+- name: 기존 SSH 연결 끊기 (새 포트로 다시 접속)
+  ansible.builtin.meta: reset_connection
+
+- name: 새 포트로 접속 확인
+  ansible.builtin.wait_for_connection:
+    timeout: 30

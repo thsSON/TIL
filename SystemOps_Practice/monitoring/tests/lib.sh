@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # tests 공용 함수 (source 해서 사용)
 # 장애를 일으킨 뒤 Prometheus 에서 알림이 firing 되고, alert-sink 가 firing / resolved 알림을 받는지 기다린다.
 

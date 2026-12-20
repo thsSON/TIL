@@ -1,0 +1,66 @@
+---
+- name: MySQL 설치
+  ansible.builtin.apt:
+    name: "{{ mysql_packages }}"
+    state: present
+
+- name: 로컬에서만 접속 허용 (bind-address)
+  ansible.builtin.copy:
+    dest: /etc/mysql/mysql.conf.d/90-systemops.cnf
+    content: |
+      # Ansible 관리 파일
+      [mysqld]
+      bind-address = {{ mysql_bind_address }}
+      mysqlx-bind-address = {{ mysql_bind_address }}
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart mysql
+
+- name: MySQL 실행
+  ansible.builtin.systemd_service:
+    name: mysql
+    state: started
+    enabled: true
+
+- name: 설정 변경이 있으면 지금 재시작 (이후 작업이 새 설정으로 동작하도록)
+  ansible.builtin.meta: flush_handlers
+
+# root 는 auth_socket 인증 (서버의 root 계정만 비밀번호 없이 접속 가능) → 소켓으로 관리
+# MySQL 8.4 는 mysql_native_password 가 기본으로 꺼져 있어, password 옵션(구 방식 해시)을 쓰면 실패한다.
+# → caching_sha2_password 로 명시. 이 방식은 저장된 값과 비교할 수 없어 매번 "변경"이 되므로 처음 만들 때만 설정
+- name: 백업 전용 계정 (읽기 권한만)
+  community.mysql.mysql_user:
+    name: "{{ mysql_backup_user }}"
+    host: localhost
+    plugin: caching_sha2_password
+    plugin_auth_string: "{{ mysql_backup_password }}"
+    update_password: on_create
+    priv: "*.*:SELECT,SHOW VIEW,TRIGGER,LOCK TABLES,EVENT"
+    login_unix_socket: "{{ mysql_socket }}"
+    state: present
+  no_log: "{{ not (show_secrets | default(false) | bool) }}"   # 디버깅: -e show_secrets=true
+
+- name: 샘플 DB 존재 여부 (실습)
+  community.mysql.mysql_db:
+    name: shop
+    state: present
+    login_unix_socket: "{{ mysql_socket }}"
+  check_mode: true
+  register: mysql_shop_db
+  when: mysql_load_sample_data | bool
+
+- name: 실습용 샘플 데이터 적재 (shop, hr) - DB 가 없을 때만
+  when: mysql_load_sample_data | bool and mysql_shop_db is changed
+  block:
+    - name: 샘플 SQL 복사
+      ansible.builtin.copy:
+        src: "{{ mysql_sample_sql }}"
+        dest: /root/sample_data.sql
+        mode: "0600"
+    - name: 샘플 SQL 적재
+      community.mysql.mysql_db:
+        name: all
+        state: import
+        target: /root/sample_data.sql
+        login_unix_socket: "{{ mysql_socket }}"

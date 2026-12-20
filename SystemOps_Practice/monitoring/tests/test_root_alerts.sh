@@ -23,6 +23,7 @@ cleanup() {
   if mountpoint -q "$MNT"; then umount "$MNT"; fi
   rm -f "$IMG"; rmdir "$MNT" 2>/dev/null
 }
+# shellcheck disable=SC2154  # rc 는 trap 문자열 안에서 대입된다
 trap 'rc=$?; cleanup; exit $rc' EXIT   # 정리 작업이 종료 코드를 덮어쓰지 않게
 
 # 사용률이 TARGET% 이상이 될 때까지 파일을 채운다 (node_exporter 와 같은 계산: 1 - avail/size)

@@ -1,0 +1,350 @@
+# site.yml 2차 실행 (멱등성)
+
+
+PLAY [DB 서버 구성 (Phase 1~3 재현)] *******************************************
+
+TASK [접속 포트 결정] **********************************************************
+Sunday 20 December 2026  19:01:19 +0900 (0:00:00.089)       0:00:00.089 ******* 
+ok: [srv-new -> localhost]
+
+TASK [접속 포트 설정] **********************************************************
+Sunday 20 December 2026  19:01:20 +0900 (0:00:00.380)       0:00:00.470 ******* 
+ok: [srv-new]
+
+TASK [서버 정보 수집] **********************************************************
+Sunday 20 December 2026  19:01:20 +0900 (0:00:00.059)       0:00:00.530 ******* 
+ok: [srv-new]
+
+TASK [common : 패키지 목록 갱신] ***********************************************
+Sunday 20 December 2026  19:01:20 +0900 (0:00:00.628)       0:00:01.158 ******* 
+ok: [srv-new]
+
+TASK [common : 기본 패키지 설치] ***********************************************
+Sunday 20 December 2026  19:01:21 +0900 (0:00:00.876)       0:00:02.035 ******* 
+ok: [srv-new]
+
+TASK [common : 패키지 업그레이드 (보안 패치 포함, KISA U-42)] ******************
+Sunday 20 December 2026  19:01:22 +0900 (0:00:01.326)       0:00:03.361 ******* 
+ok: [srv-new]
+
+TASK [common : 시간대 설정] ****************************************************
+Sunday 20 December 2026  19:01:24 +0900 (0:00:01.497)       0:00:04.859 ******* 
+ok: [srv-new]
+
+TASK [common : 기본 서비스 실행] ***********************************************
+Sunday 20 December 2026  19:01:24 +0900 (0:00:00.273)       0:00:05.132 ******* 
+ok: [srv-new] => (item=cron)
+ok: [srv-new] => (item=rsyslog)
+
+TASK [common : 보안 업데이트 자동 적용 (unattended-upgrades)] ******************
+Sunday 20 December 2026  19:01:25 +0900 (0:00:00.587)       0:00:05.720 ******* 
+ok: [srv-new]
+
+TASK [common : unattended-upgrades 서비스] *************************************
+Sunday 20 December 2026  19:01:25 +0900 (0:00:00.456)       0:00:06.176 ******* 
+ok: [srv-new]
+
+TASK [mysql : MySQL 설치] ******************************************************
+Sunday 20 December 2026  19:01:26 +0900 (0:00:00.293)       0:00:06.469 ******* 
+ok: [srv-new]
+
+TASK [mysql : 로컬에서만 접속 허용 (bind-address)] *****************************
+Sunday 20 December 2026  19:01:27 +0900 (0:00:01.331)       0:00:07.801 ******* 
+ok: [srv-new]
+
+TASK [mysql : MySQL 실행] ******************************************************
+Sunday 20 December 2026  19:01:27 +0900 (0:00:00.356)       0:00:08.158 ******* 
+ok: [srv-new]
+
+TASK [mysql : 설정 변경이 있으면 지금 재시작 (이후 작업이 새 설정으로 동작하도록)] ***
+Sunday 20 December 2026  19:01:28 +0900 (0:00:00.253)       0:00:08.412 ******* 
+
+TASK [mysql : 백업 전용 계정 (읽기 권한만)] ************************************
+Sunday 20 December 2026  19:01:28 +0900 (0:00:00.015)       0:00:08.428 ******* 
+[WARNING]: Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+[DEPRECATION WARNING]: Importing 'to_native' from 'ansible.module_utils._text' is deprecated. This feature will be removed from ansible-core version 2.24. Use ansible.module_utils.common.text.converters instead.
+ok: [srv-new]
+
+TASK [mysql : 샘플 DB 존재 여부 (실습)] ****************************************
+Sunday 20 December 2026  19:01:28 +0900 (0:00:00.291)       0:00:08.719 ******* 
+ok: [srv-new]
+
+TASK [mysql : 샘플 SQL 복사] ***************************************************
+Sunday 20 December 2026  19:01:28 +0900 (0:00:00.291)       0:00:09.011 ******* 
+skipping: [srv-new]
+
+TASK [mysql : 샘플 SQL 적재] ***************************************************
+Sunday 20 December 2026  19:01:28 +0900 (0:00:00.022)       0:00:09.034 ******* 
+skipping: [srv-new]
+
+TASK [backup : 백업 실행 계정 (로그인 불가 시스템 계정)] ***********************
+Sunday 20 December 2026  19:01:28 +0900 (0:00:00.028)       0:00:09.063 ******* 
+ok: [srv-new]
+
+TASK [backup : 디렉토리] *******************************************************
+Sunday 20 December 2026  19:01:28 +0900 (0:00:00.258)       0:00:09.321 ******* 
+ok: [srv-new] => (item={'path': '/opt/mysql-backup', 'owner': 'root', 'mode': '0755'})
+ok: [srv-new] => (item={'path': '/etc/mysql-backup', 'owner': 'root', 'mode': '0755'})
+ok: [srv-new] => (item={'path': '/var/backups/mysql', 'owner': 'mysqlbackup', 'mode': '0700'})
+ok: [srv-new] => (item={'path': '/var/backups/mysql/logs', 'owner': 'mysqlbackup', 'mode': '0700'})
+
+TASK [backup : 백업 스크립트 배포 (Phase 1 원본)] ******************************
+Sunday 20 December 2026  19:01:29 +0900 (0:00:00.628)       0:00:09.949 ******* 
+ok: [srv-new] => (item=backup.sh)
+ok: [srv-new] => (item=restore.sh)
+ok: [srv-new] => (item=offsite.sh)
+
+TASK [backup : 백업 설정 (bash 가 source 하는 파일이라 root 만 수정 가능)] *****
+Sunday 20 December 2026  19:01:30 +0900 (0:00:01.074)       0:00:11.023 ******* 
+ok: [srv-new]
+
+TASK [backup : 백업 계정 접속 정보 (비밀번호를 스크립트·명령줄에 쓰지 않음)] ***
+Sunday 20 December 2026  19:01:30 +0900 (0:00:00.356)       0:00:11.379 ******* 
+ok: [srv-new]
+
+TASK [backup : 복구용 접속 정보 (root 의 auth_socket 인증, 비밀번호 없음 → root 로 실행할 때만 동작)] ***
+Sunday 20 December 2026  19:01:31 +0900 (0:00:00.362)       0:00:11.742 ******* 
+ok: [srv-new]
+
+TASK [backup : 백업 cron (매일 1회, 백업 전용 계정)] ***************************
+Sunday 20 December 2026  19:01:31 +0900 (0:00:00.357)       0:00:12.100 ******* 
+ok: [srv-new]
+
+TASK [backup : 최초 백업 실행 (상태 파일이 없을 때 = 새 서버)] *****************
+Sunday 20 December 2026  19:01:32 +0900 (0:00:00.334)       0:00:12.434 ******* 
+ok: [srv-new]
+
+TASK [monitoring_agent : node_exporter 설치] ***********************************
+Sunday 20 December 2026  19:01:32 +0900 (0:00:00.168)       0:00:12.603 ******* 
+ok: [srv-new]
+
+TASK [monitoring_agent : node_exporter 실행] ***********************************
+Sunday 20 December 2026  19:01:33 +0900 (0:00:01.340)       0:00:13.944 ******* 
+ok: [srv-new]
+
+TASK [monitoring_agent : textfile collector 디렉토리] **************************
+Sunday 20 December 2026  19:01:33 +0900 (0:00:00.246)       0:00:14.190 ******* 
+ok: [srv-new]
+
+TASK [monitoring_agent : 지표 스크립트 디렉토리] *******************************
+Sunday 20 December 2026  19:01:33 +0900 (0:00:00.195)       0:00:14.385 ******* 
+ok: [srv-new]
+
+TASK [monitoring_agent : 지표 스크립트 배포 (백업 상태, 서비스 점검, 보안 상태)] ***
+Sunday 20 December 2026  19:01:34 +0900 (0:00:00.166)       0:00:14.551 ******* 
+ok: [srv-new] => (item=/mnt/c/Dev/TIL-main/TIL-main/SystemOps_Practice/ansible/../monitoring/exporters/backup_status_exporter.sh)
+ok: [srv-new] => (item=/mnt/c/Dev/TIL-main/TIL-main/SystemOps_Practice/ansible/../monitoring/exporters/db_health_exporter.sh)
+ok: [srv-new] => (item=/mnt/c/Dev/TIL-main/TIL-main/SystemOps_Practice/ansible/../security_hardening/exporters/security_exporter.sh)
+
+TASK [monitoring_agent : 지표 수집 cron (1분마다, root)] ***********************
+Sunday 20 December 2026  19:01:35 +0900 (0:00:01.009)       0:00:15.561 ******* 
+ok: [srv-new]
+
+TASK [monitoring_agent : Prometheus 수집 대상 등록 (컨트롤러의 targets 파일)] ***
+Sunday 20 December 2026  19:01:35 +0900 (0:00:00.345)       0:00:15.907 ******* 
+ok: [srv-new -> localhost]
+
+TASK [hardening : 보안 패키지] *************************************************
+Sunday 20 December 2026  19:01:35 +0900 (0:00:00.344)       0:00:16.252 ******* 
+ok: [srv-new]
+
+TASK [hardening : SSH 허용 그룹] ***********************************************
+Sunday 20 December 2026  19:01:37 +0900 (0:00:01.281)       0:00:17.533 ******* 
+ok: [srv-new]
+
+TASK [hardening : SSH 허용 계정을 sshusers 에 추가] ****************************
+Sunday 20 December 2026  19:01:37 +0900 (0:00:00.228)       0:00:17.762 ******* 
+ok: [srv-new] => (item=ops)
+
+TASK [hardening : 로그인 경고 배너] ********************************************
+Sunday 20 December 2026  19:01:37 +0900 (0:00:00.196)       0:00:17.959 ******* 
+ok: [srv-new]
+
+TASK [hardening : SSH 하드닝 설정 (문법 검사 통과 시에만 적용)] ****************
+Sunday 20 December 2026  19:01:37 +0900 (0:00:00.350)       0:00:18.309 ******* 
+ok: [srv-new]
+
+TASK [hardening : 설정 디렉토리] ***********************************************
+Sunday 20 December 2026  19:01:38 +0900 (0:00:00.349)       0:00:18.659 ******* 
+ok: [srv-new] => (item=/etc/security/pwquality.conf.d)
+ok: [srv-new] => (item=/etc/audit/rules.d)
+
+TASK [hardening : 패스워드 복잡성 / 계정 잠금 / PAM 프로필] ********************
+Sunday 20 December 2026  19:01:38 +0900 (0:00:00.310)       0:00:18.969 ******* 
+ok: [srv-new] => (item={'src': 'pwquality.conf', 'dest': '/etc/security/pwquality.conf.d/90-hardening.conf'})
+ok: [srv-new] => (item={'src': 'faillock.conf', 'dest': '/etc/security/faillock.conf'})
+ok: [srv-new] => (item={'src': 'pam-configs/faillock', 'dest': '/usr/share/pam-configs/faillock'})
+ok: [srv-new] => (item={'src': 'pam-configs/faillock_notify', 'dest': '/usr/share/pam-configs/faillock_notify'})
+ok: [srv-new] => (item={'src': 'profile-hardening.sh', 'dest': '/etc/profile.d/99-hardening.sh'})
+
+TASK [hardening : pam_faillock 적용 여부] **************************************
+Sunday 20 December 2026  19:01:40 +0900 (0:00:01.707)       0:00:20.677 ******* 
+ok: [srv-new]
+
+TASK [hardening : pam_faillock 적용 (pam-auth-update)] *************************
+Sunday 20 December 2026  19:01:40 +0900 (0:00:00.170)       0:00:20.848 ******* 
+skipping: [srv-new]
+
+TASK [hardening : su 명령은 sudo 그룹만 (pam_wheel)] ***************************
+Sunday 20 December 2026  19:01:40 +0900 (0:00:00.015)       0:00:20.863 ******* 
+ok: [srv-new]
+
+TASK [hardening : 패스워드 사용 기간 / UMASK (login.defs)] *********************
+Sunday 20 December 2026  19:01:40 +0900 (0:00:00.205)       0:00:21.069 ******* 
+ok: [srv-new] => (item={'key': 'PASS_MAX_DAYS', 'value': 90})
+ok: [srv-new] => (item={'key': 'PASS_MIN_DAYS', 'value': 1})
+ok: [srv-new] => (item={'key': 'PASS_WARN_AGE', 'value': 7})
+ok: [srv-new] => (item={'key': 'UMASK', 'value': '022'})
+
+TASK [hardening : 중요 파일 권한] **********************************************
+Sunday 20 December 2026  19:01:41 +0900 (0:00:00.622)       0:00:21.691 ******* 
+ok: [srv-new] => (item={'path': '/etc/shadow', 'group': 'shadow', 'mode': '0400'})
+ok: [srv-new] => (item={'path': '/etc/gshadow', 'group': 'shadow', 'mode': '0400'})
+ok: [srv-new] => (item={'path': '/etc/rsyslog.conf', 'group': 'root', 'mode': '0640'})
+ok: [srv-new] => (item={'path': '/etc/crontab', 'group': 'root', 'mode': '0640'})
+
+TASK [hardening : 방화벽 기본 정책 (들어오는 연결 차단)] ***********************
+Sunday 20 December 2026  19:01:41 +0900 (0:00:00.607)       0:00:22.299 ******* 
+ok: [srv-new] => (item={'direction': 'incoming', 'policy': 'deny'})
+ok: [srv-new] => (item={'direction': 'outgoing', 'policy': 'allow'})
+
+TASK [hardening : SSH 허용 (연결 속도 제한)] ***********************************
+Sunday 20 December 2026  19:01:46 +0900 (0:00:04.480)       0:00:26.779 ******* 
+ok: [srv-new]
+
+TASK [hardening : 추가 허용 규칙 (출발지 제한)] ********************************
+Sunday 20 December 2026  19:01:46 +0900 (0:00:00.397)       0:00:27.176 ******* 
+ok: [srv-new] => (item={'port': 9100, 'from': '172.19.0.0/16', 'comment': 'node_exporter (Prometheus)'})
+
+TASK [hardening : 방화벽 활성화] ***********************************************
+Sunday 20 December 2026  19:01:47 +0900 (0:00:00.416)       0:00:27.592 ******* 
+ok: [srv-new]
+
+TASK [hardening : fail2ban sshd jail] ******************************************
+Sunday 20 December 2026  19:01:48 +0900 (0:00:01.020)       0:00:28.613 ******* 
+ok: [srv-new]
+
+TASK [hardening : fail2ban 실행] ***********************************************
+Sunday 20 December 2026  19:01:48 +0900 (0:00:00.341)       0:00:28.954 ******* 
+ok: [srv-new]
+
+TASK [hardening : sudo 사용 기록 분리 (sudo-rs 대응, rsyslog) + 로그 순환] *****
+Sunday 20 December 2026  19:01:48 +0900 (0:00:00.244)       0:00:29.199 ******* 
+ok: [srv-new] => (item={'src': 'rsyslog-sudo.conf', 'dest': '/etc/rsyslog.d/30-sudo.conf'})
+ok: [srv-new] => (item={'src': 'logrotate-sudo', 'dest': '/etc/logrotate.d/sudo-log'})
+
+TASK [hardening : AIDE 설정·점검 스크립트·cron] ********************************
+Sunday 20 December 2026  19:01:49 +0900 (0:00:00.676)       0:00:29.876 ******* 
+ok: [srv-new] => (item={'src': 'aide-hardening.conf', 'dest': '/etc/aide/aide-hardening.conf', 'mode': '0644'})
+ok: [srv-new] => (item={'src': 'aide_check.sh', 'dest': '/usr/local/sbin/aide_check.sh', 'mode': '0755'})
+ok: [srv-new] => (item={'src': 'aide-check.cron', 'dest': '/etc/cron.d/aide-check', 'mode': '0644'})
+
+TASK [hardening : 배포판 기본 AIDE 점검(전체 파일시스템) 끄기] *****************
+Sunday 20 December 2026  19:01:50 +0900 (0:00:00.989)       0:00:30.866 ******* 
+ok: [srv-new]
+
+TASK [hardening : auditd 규칙 (실제 서버용, 컨테이너·WSL 에서는 커널 감사 불가)] ***
+Sunday 20 December 2026  19:01:50 +0900 (0:00:00.244)       0:00:31.110 ******* 
+ok: [srv-new]
+
+TASK [hardening : 지금 핸들러 실행 (SSH·fail2ban·rsyslog 재시작)] **************
+Sunday 20 December 2026  19:01:51 +0900 (0:00:00.342)       0:00:31.453 ******* 
+
+TASK [hardening : 이후 접속은 하드닝된 SSH 포트로] *****************************
+Sunday 20 December 2026  19:01:51 +0900 (0:00:00.004)       0:00:31.457 ******* 
+ok: [srv-new]
+
+TASK [hardening : 기존 SSH 연결 끊기 (새 포트로 다시 접속)] ********************
+Sunday 20 December 2026  19:01:51 +0900 (0:00:00.024)       0:00:31.482 ******* 
+
+TASK [hardening : 새 포트로 접속 확인] *****************************************
+Sunday 20 December 2026  19:01:51 +0900 (0:00:00.015)       0:00:31.498 ******* 
+ok: [srv-new]
+
+TASK [security_audit : 점검 스크립트 디렉토리] *********************************
+Sunday 20 December 2026  19:01:51 +0900 (0:00:00.298)       0:00:31.797 ******* 
+ok: [srv-new]
+
+TASK [security_audit : 점검 스크립트 배포 (Phase 3 원본)] **********************
+Sunday 20 December 2026  19:01:51 +0900 (0:00:00.162)       0:00:31.959 ******* 
+ok: [srv-new] => (item={'name': 'kisa_audit.sh', 'mode': '0755'})
+ok: [srv-new] => (item={'name': 'report.py', 'mode': '0644'})
+ok: [srv-new] => (item={'name': 'exceptions.conf', 'mode': '0644'})
+
+TASK [security_audit : 주간 점검 cron (월요일 05:00)] **************************
+Sunday 20 December 2026  19:01:52 +0900 (0:00:00.973)       0:00:32.933 ******* 
+ok: [srv-new]
+
+TASK [security_audit : AIDE 기준 DB 존재 여부] *********************************
+Sunday 20 December 2026  19:01:52 +0900 (0:00:00.331)       0:00:33.264 ******* 
+ok: [srv-new]
+
+TASK [security_audit : 새 서버 → AIDE 기준 DB 생성] ****************************
+Sunday 20 December 2026  19:01:53 +0900 (0:00:00.164)       0:00:33.429 ******* 
+skipping: [srv-new]
+
+TASK [security_audit : 기존 서버 → 기준 DB 대비 변경 확인] *********************
+Sunday 20 December 2026  19:01:53 +0900 (0:00:00.012)       0:00:33.441 ******* 
+ok: [srv-new]
+
+TASK [security_audit : 변경된 파일 (승인 전 반드시 확인)] **********************
+Sunday 20 December 2026  19:01:53 +0900 (0:00:00.322)       0:00:33.764 ******* 
+skipping: [srv-new]
+
+TASK [security_audit : 승인된 변경 반영 (-e security_audit_aide_accept_changes=true)] ***
+Sunday 20 December 2026  19:01:53 +0900 (0:00:00.020)       0:00:33.784 ******* 
+skipping: [srv-new]
+
+TASK [security_audit : AIDE 점검 (지표 갱신)] **********************************
+Sunday 20 December 2026  19:01:53 +0900 (0:00:00.020)       0:00:33.805 ******* 
+ok: [srv-new]
+
+TASK [security_audit : 보안 취약점 점검 실행] **********************************
+Sunday 20 December 2026  19:01:53 +0900 (0:00:00.342)       0:00:34.147 ******* 
+ok: [srv-new]
+
+TASK [security_audit : 취약 항목 목록] *****************************************
+Sunday 20 December 2026  19:01:55 +0900 (0:00:02.167)       0:00:36.315 ******* 
+ok: [srv-new]
+
+TASK [security_audit : 점검 요약] **********************************************
+Sunday 20 December 2026  19:01:56 +0900 (0:00:00.160)       0:00:36.476 ******* 
+ok: [srv-new] => 
+    msg:
+    - '전체 49개: 취약 0, 수동 4, 예외 1, 양호 43, 해당없음 1'
+    - '양호율 (양호+예외 / 자동 판정 항목): 100.0%'
+    - '리포트: /var/log/security_audit/20261220_190153/report.html'
+
+TASK [security_audit : 정책 준수 확인 (취약 0건이어야 통과)] *******************
+Sunday 20 December 2026  19:01:56 +0900 (0:00:00.029)       0:00:36.505 ******* 
+ok: [srv-new] => 
+    changed: false
+    msg: 보안 점검 취약 0건
+
+PLAY RECAP *********************************************************************
+srv-new                    : ok=63   changed=0    unreachable=0    failed=0    skipped=6    rescued=0    ignored=0   
+
+
+TASKS RECAP ********************************************************************
+Sunday 20 December 2026  19:01:56 +0900 (0:00:00.029)       0:00:36.534 ******* 
+=============================================================================== 
+hardening : 방화벽 기본 정책 (들어오는 연결 차단) -------------------------------------- 4.48s
+security_audit : 보안 취약점 점검 실행 ------------------------------------------- 2.17s
+hardening : 패스워드 복잡성 / 계정 잠금 / PAM 프로필 ---------------------------------- 1.71s
+common : 패키지 업그레이드 (보안 패치 포함, KISA U-42) -------------------------------- 1.50s
+monitoring_agent : node_exporter 설치 ------------------------------------- 1.34s
+mysql : MySQL 설치 -------------------------------------------------------- 1.33s
+common : 기본 패키지 설치 ------------------------------------------------------ 1.33s
+hardening : 보안 패키지 ------------------------------------------------------ 1.28s
+backup : 백업 스크립트 배포 (Phase 1 원본) ---------------------------------------- 1.07s
+hardening : 방화벽 활성화 ----------------------------------------------------- 1.02s
+monitoring_agent : 지표 스크립트 배포 (백업 상태, 서비스 점검, 보안 상태) -------------------- 1.01s
+hardening : AIDE 설정·점검 스크립트·cron ---------------------------------------- 0.99s
+security_audit : 점검 스크립트 배포 (Phase 3 원본) -------------------------------- 0.97s
+common : 패키지 목록 갱신 ------------------------------------------------------ 0.88s
+hardening : sudo 사용 기록 분리 (sudo-rs 대응, rsyslog) + 로그 순환 ----------------- 0.68s
+서버 정보 수집 ---------------------------------------------------------------- 0.63s
+backup : 디렉토리 ----------------------------------------------------------- 0.63s
+hardening : 패스워드 사용 기간 / UMASK (login.defs) ----------------------------- 0.62s
+hardening : 중요 파일 권한 ---------------------------------------------------- 0.61s
+common : 기본 서비스 실행 ------------------------------------------------------ 0.59s

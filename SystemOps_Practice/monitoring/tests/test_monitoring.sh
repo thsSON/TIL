@@ -25,6 +25,7 @@ cleanup() {
   [[ -n "${HEALTH_LOOP:-}" ]] && kill "$HEALTH_LOOP" 2>/dev/null
   mysql --defaults-file="$HOME/.my-restore.cnf" -e "DROP DATABASE IF EXISTS mon_t" 2>/dev/null
 }
+# shellcheck disable=SC2154  # rc 는 trap 문자열 안에서 대입된다
 trap 'rc=$?; cleanup; exit $rc' EXIT   # 정리 작업이 종료 코드를 덮어쓰지 않게
 
 echo "[0] 기준 상태"
