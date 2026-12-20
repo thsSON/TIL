@@ -10,15 +10,15 @@ exit code: 0
 $ restic snapshots
 ID        Time                 Host             Tags        Paths                       Size
 --------------------------------------------------------------------------------------------------
-6101494d  2026-12-20 14:03:10  DESKTOP-FB875G3  mysql       /var/backups/mysql/daily    15.578 KiB
+6101494d  2026-12-20 14:03:10  lab-server  mysql       /var/backups/mysql/daily    15.578 KiB
                                                             /var/backups/mysql/monthly
                                                             /var/backups/mysql/weekly
 
-b55f3f5c  2026-12-20 14:06:42  DESKTOP-FB875G3  mysql       /var/backups/mysql/daily    15.578 KiB
+b55f3f5c  2026-12-20 14:06:42  lab-server  mysql       /var/backups/mysql/daily    15.578 KiB
                                                             /var/backups/mysql/monthly
                                                             /var/backups/mysql/weekly
 
-039ec506  2026-12-20 14:08:12  DESKTOP-FB875G3  mysql       /var/backups/mysql/daily    15.578 KiB
+039ec506  2026-12-20 14:08:12  lab-server  mysql       /var/backups/mysql/daily    15.578 KiB
                                                             /var/backups/mysql/monthly
                                                             /var/backups/mysql/weekly
 --------------------------------------------------------------------------------------------------
