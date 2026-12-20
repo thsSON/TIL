@@ -110,7 +110,7 @@
     - name: "[모니터링] 백업 지표 즉시 갱신"
       ansible.builtin.command: /opt/monitoring-exporters/backup_status_exporter.sh /var/backups/mysql
       environment:
-        BACKUP_TYPES: "local{{ ' offsite' if backup_offsite_enabled | bool else '' }}"
+        BACKUP_TYPES: "{{ monitoring_agent_backup_types | default('local') }}"
       changed_when: false
 
     - name: "[모니터링] Prometheus 가 이 서버를 수집 중 (file_sd 등록 → up == 1)"

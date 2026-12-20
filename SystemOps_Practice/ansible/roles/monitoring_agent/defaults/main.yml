@@ -8,3 +8,5 @@ monitoring_agent_exporters:
 # Prometheus 가 수집할 주소 (실습: 같은 Docker 네트워크의 컨테이너 이름)
 monitoring_agent_scrape_address: "{{ inventory_hostname }}:9100"
 monitoring_agent_targets_dir: ""            # 비우면 수집 대상 등록 생략
+# 이 서버에서 운영하는 백업 작업만 지표로 (운영하지 않는 작업은 "상태 파일 없음" 오탐이 됨)
+monitoring_agent_backup_types: "local{{ ' offsite' if backup_offsite_enabled | default(false) | bool else '' }}"

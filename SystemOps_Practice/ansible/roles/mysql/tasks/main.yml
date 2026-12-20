@@ -1,4 +1,6 @@
 ---
+# community.mysql 은 최신 Galaxy 에서 ansible.mysql 로 이름이 옮겨졌다 (ansible-lint 26.11: fqcn[canonical]).
+# Ubuntu 26.04 패키지 ansible 에는 community.mysql 4.0.1 만 있어서, 검증한 환경과 맞추려고 예전 이름을 유지한다.
 - name: MySQL 설치
   ansible.builtin.apt:
     name: "{{ mysql_packages }}"
@@ -30,7 +32,7 @@
 # MySQL 8.4 는 mysql_native_password 가 기본으로 꺼져 있어, password 옵션(구 방식 해시)을 쓰면 실패한다.
 # → caching_sha2_password 로 명시. 이 방식은 저장된 값과 비교할 수 없어 매번 "변경"이 되므로 처음 만들 때만 설정
 - name: 백업 전용 계정 (읽기 권한만)
-  community.mysql.mysql_user:
+  community.mysql.mysql_user:  # noqa: fqcn[canonical]
     name: "{{ mysql_backup_user }}"
     host: localhost
     plugin: caching_sha2_password
@@ -42,7 +44,7 @@
   no_log: "{{ not (show_secrets | default(false) | bool) }}"   # 디버깅: -e show_secrets=true
 
 - name: 샘플 DB 존재 여부 (실습)
-  community.mysql.mysql_db:
+  community.mysql.mysql_db:  # noqa: fqcn[canonical]
     name: shop
     state: present
     login_unix_socket: "{{ mysql_socket }}"
@@ -59,7 +61,7 @@
         dest: /root/sample_data.sql
         mode: "0600"
     - name: 샘플 SQL 적재
-      community.mysql.mysql_db:
+      community.mysql.mysql_db:  # noqa: fqcn[canonical]
         name: all
         state: import
         target: /root/sample_data.sql

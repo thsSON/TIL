@@ -42,8 +42,9 @@
       # Ansible 관리 파일 - 직접 수정하지 마세요 (ansible/roles)
       SHELL=/bin/bash
       PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-      # 이 서버에서 운영하는 백업 작업만 지표로 (운영하지 않는 작업은 "상태 파일 없음" 오탐이 됨)
-      * * * * * root BACKUP_TYPES="local{{ ' offsite' if backup_offsite_enabled | bool else '' }}" {{ monitoring_agent_exporter_dir }}/backup_status_exporter.sh {{ backup_root }} >/dev/null 2>&1
+      # 이 서버에서 운영하는 백업 작업만 지표로 (cron 환경 변수: 아래 모든 줄에 적용)
+      BACKUP_TYPES={{ monitoring_agent_backup_types }}
+      * * * * * root {{ monitoring_agent_exporter_dir }}/backup_status_exporter.sh {{ backup_root }} >/dev/null 2>&1
       * * * * * root DB_HEALTH_DEFAULTS_FILE={{ backup_conf_dir }}/my.cnf {{ monitoring_agent_exporter_dir }}/db_health_exporter.sh >/dev/null 2>&1
       * * * * * root SSH_PORT={{ hardening_ssh_port }} {{ monitoring_agent_exporter_dir }}/security_exporter.sh >/dev/null 2>&1
     owner: root
