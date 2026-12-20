@@ -1,0 +1,18 @@
+# 실제 설정과 비밀번호는 커밋하지 않는다 (*.example 파일만 커밋)
+backup.conf
+.my.cnf
+my.cnf
+.env
+
+# 백업 결과물과 로그
+backups/
+*.sql
+!sql/init/*.sql
+*.sql.gz
+*.sha256
+*.partial
+*.log
+.restic.env
+.restic-password
+.my-restore.cnf
+restore.cnf

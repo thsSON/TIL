@@ -1,0 +1,73 @@
+# 백업 실습 환경: 운영 DB(MySQL) + 원격 백업 서버(restic rest-server)
+# 사용법:
+#   cp .env.example .env   # 비밀번호 수정
+#   docker compose up -d --wait
+# 처음 실행할 때만 sql/init 의 스크립트가 실행됩니다 (샘플 DB, 백업 전용 계정 생성).
+#
+# 백업 서버 쪽 관리 작업(오래된 스냅샷 정리, 전체 데이터 검사)은 admin 프로필로 실행합니다:
+#   docker compose --profile admin run --rm offsite-admin snapshots
+
+services:
+  # ── 운영 DB ──────────────────────────────────────────────────────────────
+  mysql:
+    image: mysql:8.0
+    container_name: backup-lab-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?.env 파일에 MYSQL_ROOT_PASSWORD를 설정하세요}
+      BACKUP_DB_PASSWORD: ${BACKUP_DB_PASSWORD:?.env 파일에 BACKUP_DB_PASSWORD를 설정하세요}
+      TZ: Asia/Seoul
+    ports:
+      # 외부에 노출하지 않고 로컬에서만 접속. 호스트에 MySQL이 이미 있으면 3306과 겹치므로 기본 3307 사용
+      - "127.0.0.1:${MYSQL_HOST_PORT:-3307}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./sql/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # ── 원격 백업 서버 ────────────────────────────────────────────────────────
+  # 실제 환경에서는 운영 서버와 다른 서버·다른 장소에 둡니다. 실습에서는 별도 컨테이너와 별도 볼륨으로 분리합니다.
+
+  # 백업 서버 접속 계정 생성 (bcrypt 해시로 .htpasswd 작성 후 종료)
+  offsite-init:
+    image: restic/rest-server:latest
+    entrypoint: ["sh", "-c", "htpasswd -Bbc /data/.htpasswd \"$$OFFSITE_USER\" \"$$OFFSITE_PASSWORD\" 2>/dev/null && echo 'htpasswd ready'"]
+    environment:
+      OFFSITE_USER: ${OFFSITE_USER:?.env 파일에 OFFSITE_USER를 설정하세요}
+      OFFSITE_PASSWORD: ${OFFSITE_PASSWORD:?.env 파일에 OFFSITE_PASSWORD를 설정하세요}
+    volumes:
+      - offsite-data:/data
+    restart: "no"
+
+  offsite:
+    image: restic/rest-server:latest
+    container_name: backup-lab-offsite
+    depends_on:
+      offsite-init:
+        condition: service_completed_successfully
+    environment:
+      # --append-only  : 클라이언트(운영 서버)는 백업 추가만 가능, 삭제 불가 → 운영 서버가 장악돼도 백업을 지울 수 없음
+      # --private-repos: 계정마다 자기 이름의 저장소(/계정명/)에만 접근 가능
+      OPTIONS: "--append-only --private-repos"
+    ports:
+      - "127.0.0.1:${OFFSITE_HOST_PORT:-8000}:8000"
+    volumes:
+      - offsite-data:/data
+
+  # 백업 서버 관리자 전용 restic (서버의 저장소 디렉토리에 직접 접근 → 정리·검사 가능)
+  offsite-admin:
+    image: restic/restic:latest
+    profiles: ["admin"]
+    environment:
+      RESTIC_REPOSITORY: /data/${OFFSITE_USER}
+      RESTIC_PASSWORD: ${RESTIC_PASSWORD:?.env 파일에 RESTIC_PASSWORD를 설정하세요}
+      TZ: Asia/Seoul
+    volumes:
+      - offsite-data:/data
+
+volumes:
+  mysql-data:
+  offsite-data:

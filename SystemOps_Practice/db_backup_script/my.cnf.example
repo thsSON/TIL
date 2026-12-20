@@ -1,0 +1,9 @@
+# MySQL 접속 정보 예시
+# 사용법: cp my.cnf.example ~/.my.cnf && chmod 600 ~/.my.cnf
+# mysqldump와 mysql 클라이언트 모두 [client] 섹션을 읽습니다.
+
+[client]
+user=backup
+password=change_me
+host=127.0.0.1
+port=3307

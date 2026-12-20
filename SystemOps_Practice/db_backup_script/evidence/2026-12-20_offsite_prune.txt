@@ -1,0 +1,62 @@
+# offsite_prune.sh (백업 서버 쪽 정리 + 전체 데이터 검사)
+# 실행: 2026-12-20 14:08:14 KST / restic 0.18.1 / rest-server rest-server version rest-server 0.15.0 compiled with go1.26.10-X:nodwarf5 on linux/amd64
+
+2026-12-20 14:08:14 [INFO] 보관 정책 적용: --keep-daily 7 --keep-weekly 4 --keep-monthly 3 
+Applying Policy: keep 7 daily, 4 weekly, 3 monthly snapshots
+keep 2 snapshots:
+ID        Time                 Host             Tags        Reasons                  Paths                       Size
+---------------------------------------------------------------------------------------------------------------------------
+6101494d  2026-12-20 14:03:10  DESKTOP-FB875G3  mysql       oldest daily snapshot    /var/backups/mysql/daily    15.578 KiB
+                                                            oldest weekly snapshot   /var/backups/mysql/monthly
+                                                            oldest monthly snapshot  /var/backups/mysql/weekly
+
+039ec506  2026-12-20 14:08:12  DESKTOP-FB875G3  mysql       daily snapshot           /var/backups/mysql/daily    15.578 KiB
+                                                            weekly snapshot          /var/backups/mysql/monthly
+                                                            monthly snapshot         /var/backups/mysql/weekly
+---------------------------------------------------------------------------------------------------------------------------
+Timestamps shown in Asia/Seoul
+2 snapshots
+
+remove 1 snapshots:
+ID        Time                 Host             Tags        Paths                       Size
+--------------------------------------------------------------------------------------------------
+b55f3f5c  2026-12-20 14:06:42  DESKTOP-FB875G3  mysql       /var/backups/mysql/daily    15.578 KiB
+                                                            /var/backups/mysql/monthly
+                                                            /var/backups/mysql/weekly
+--------------------------------------------------------------------------------------------------
+Timestamps shown in Asia/Seoul
+1 snapshots
+
+[0:00] 100.00%  1 / 1 files deleted
+1 snapshots have been removed, running prune
+loading all snapshots...
+finding data that is still in use for 2 snapshots
+[0:00] 100.00%  2 / 2 snapshots
+searching used packs...
+collecting packs for deletion and repacking
+[0:00] 100.00%  4 / 4 packs processed
+
+to repack:             0 blobs / 0 B
+this removes:          0 blobs / 0 B
+to delete:             3 blobs / 757 B
+total prune:           3 blobs / 757 B
+remaining:            21 blobs / 11.177 KiB
+unused size after prune: 0 B (0.00% of remaining size)
+
+rebuilding index
+[0:00] 100.00%  3 / 3 indexes processed
+[0:00] 100.00%  3 / 3 old indexes deleted
+removing 1 old packs
+[0:00] 100.00%  1 / 1 files deleted
+done
+2026-12-20 14:08:15 [INFO] 전체 데이터 검사 (restic check --read-data)
+using temporary cache in /tmp/restic-check-cache-673569986
+create exclusive lock for repository
+load indexes
+check all packs
+check snapshots, trees and blobs
+[0:00] 100.00%  2 / 2 snapshots
+read all data
+[0:00] 100.00%  3 / 3 packs
+no errors were found
+2026-12-20 14:08:17 [INFO] 완료

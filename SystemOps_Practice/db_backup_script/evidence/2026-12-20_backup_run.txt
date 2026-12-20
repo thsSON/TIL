@@ -1,0 +1,34 @@
+# backup.sh 실행
+# 실행: 2026-12-20 13:53:33 KST / "Ubuntu 26.04.1 LTS" / mysqldump Ver 8.4.13-0ubuntu0.26.04.1 / server 8.0.46
+
+2026-12-20 13:53:33 [INFO] ===== 백업 시작 (20261220_135333, 설정: /mnt/c/Dev/TIL-main/TIL-main/SystemOps_Practice/db_backup_script/backup.conf) =====
+2026-12-20 13:53:33 [INFO] 디스크 여유 공간: 976956MB
+2026-12-20 13:53:33 [INFO] 대상 DB (2개): hr shop
+2026-12-20 13:53:33 [INFO] [hr] 덤프 시작
+2026-12-20 13:53:33 [INFO] [hr] 완료: daily/hr_20261220_135333.sql.gz (988B, 0초)
+2026-12-20 13:53:33 [INFO] [hr] weekly 보관본 생성: weekly/hr_20261220_135333.sql.gz
+2026-12-20 13:53:33 [INFO] [shop] 덤프 시작
+2026-12-20 13:53:33 [INFO] [shop] 완료: daily/shop_20261220_135333.sql.gz (1.5KB, 0초)
+2026-12-20 13:53:33 [INFO] [shop] weekly 보관본 생성: weekly/shop_20261220_135333.sql.gz
+2026-12-20 13:53:33 [INFO] ===== 백업 완료: 성공 2/2, 총 2.4KB, 0초 =====
+exit code: 0
+
+$ sha256sum -c
+hr_20261220_134610.sql.gz: OK
+hr_20261220_135301.sql.gz: OK
+hr_20261220_135333.sql.gz: OK
+shop_20261220_134610.sql.gz: OK
+shop_20261220_135301.sql.gz: OK
+shop_20261220_135333.sql.gz: OK
+
+$ cat backup_status
+last_run_time=2026-12-20 13:53:33
+last_run_epoch=1797742413
+last_result=SUCCESS
+last_success_epoch=1797742413
+db_total=2
+db_success=2
+db_failed=0
+failed_dbs=
+total_bytes=2473
+duration_seconds=0

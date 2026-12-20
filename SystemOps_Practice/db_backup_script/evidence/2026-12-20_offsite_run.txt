@@ -1,0 +1,34 @@
+# offsite.sh 실행
+# 실행: 2026-12-20 14:08:11 KST / restic 0.18.1 / rest-server rest-server version rest-server 0.15.0 compiled with go1.26.10-X:nodwarf5 on linux/amd64
+
+2026-12-20 14:08:11 [INFO] ===== 원격 백업 시작 → rest:http://127.0.0.1:8000/mysqlbackup/ =====
+2026-12-20 14:08:13 [INFO] 스냅샷 039ec506 생성 (새 파일 0개, 전송 1102B)
+2026-12-20 14:08:14 [INFO] 저장소 검사 통과 (restic check)
+2026-12-20 14:08:14 [INFO] ===== 원격 백업 완료 (3초) =====
+exit code: 0
+
+$ restic snapshots
+ID        Time                 Host             Tags        Paths                       Size
+--------------------------------------------------------------------------------------------------
+6101494d  2026-12-20 14:03:10  DESKTOP-FB875G3  mysql       /var/backups/mysql/daily    15.578 KiB
+                                                            /var/backups/mysql/monthly
+                                                            /var/backups/mysql/weekly
+
+b55f3f5c  2026-12-20 14:06:42  DESKTOP-FB875G3  mysql       /var/backups/mysql/daily    15.578 KiB
+                                                            /var/backups/mysql/monthly
+                                                            /var/backups/mysql/weekly
+
+039ec506  2026-12-20 14:08:12  DESKTOP-FB875G3  mysql       /var/backups/mysql/daily    15.578 KiB
+                                                            /var/backups/mysql/monthly
+                                                            /var/backups/mysql/weekly
+--------------------------------------------------------------------------------------------------
+3 snapshots
+
+$ cat offsite_status
+last_run_time=2026-12-20 14:08:14
+last_run_epoch=1797743294
+last_result=SUCCESS
+last_success_epoch=1797743294
+snapshot_id=039ec506
+data_added_bytes=1102
+duration_seconds=3

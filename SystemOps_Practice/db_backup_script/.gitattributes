@@ -1,0 +1,3 @@
+# Linux에서 실행·읽는 파일이므로 Windows에서 체크아웃해도 줄바꿈을 LF로 유지한다
+# (crontab, bash가 source 하는 설정 파일은 CRLF가 섞이면 동작하지 않음)
+* text=auto eol=lf

@@ -1,0 +1,10 @@
+# 복구(restore.sh)용 MySQL 접속 정보 예시
+# 사용법: cp restore.cnf.example ~/.my-restore.cnf && chmod 600 ~/.my-restore.cnf
+# 백업 계정은 읽기 권한만 있어서 복구할 수 없으므로, DB를 만들고 지울 수 있는 관리자 계정을 따로 씁니다.
+# 평소에는 쓰지 않는 계정이므로 복구 작업이 끝나면 비밀번호를 바꾸는 것을 권장합니다.
+
+[client]
+user=root
+password=change_me_root
+host=127.0.0.1
+port=3307

@@ -1,0 +1,21 @@
+# MySQL 백업 스케줄 (백업 실행 계정의 crontab)
+# 등록: crontab cron/mysql-backup.crontab     확인: crontab -l
+#
+# cron은 PATH가 짧고 로그인 환경 변수를 읽지 않으므로 경로를 모두 절대 경로로 쓴다.
+# 스크립트가 자체 로그($BACKUP_ROOT/logs/)를 남기고, cron.log에는 cron 실행 자체의 출력만 모은다.
+
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+APP=/mnt/c/Dev/TIL-main/TIL-main/SystemOps_Practice/db_backup_script
+
+# 분 시 일 월 요일  명령
+# 매일 02:00 로컬 백업
+0  2 * * *  $APP/backup.sh       >> /var/backups/mysql/logs/cron.log 2>&1
+# 매일 02:15 원격 백업 서버로 암호화 전송 (3-2-1 원칙)
+15 2 * * *  $APP/offsite.sh      >> /var/backups/mysql/logs/cron.log 2>&1
+# 매일 02:30 복원 테스트 (방금 만든 백업이 실제로 복원되는지 확인)
+30 2 * * *  $APP/restore_test.sh >> /var/backups/mysql/logs/cron.log 2>&1
+
+# [백업 서버 쪽 작업] 실제 환경에서는 백업 서버의 crontab에 등록한다. 실습에서는 같은 호스트에서 실행.
+# 매주 일요일 04:00 오래된 원격 스냅샷 정리 + 전체 데이터 검사
+0  4 * * 0  $APP/offsite_prune.sh >> /var/backups/mysql/logs/cron.log 2>&1
